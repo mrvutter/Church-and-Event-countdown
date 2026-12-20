@@ -72,7 +72,10 @@ internal static class Installer
     private static bool CloseRunningCopies()
     {
         var me = Environment.ProcessId;
-        var others = Process.GetProcessesByName("ChurchCountdownTimer").Where(p => p.Id != me).ToList();
+        // Match any copy, whatever its file is called (ChurchCountdownTimer-Setup.exe, "...Setup 2.2.exe", ...).
+        var others = Process.GetProcesses()
+            .Where(p => p.Id != me && p.ProcessName.Contains("Countdown", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         if (others.Count == 0) return true;
         var ok = MessageBox.Show("The timer is open right now. Close it so it can be updated?\n\n" +
                                  "(If it is on screen during a service, choose No and update afterwards.)",
