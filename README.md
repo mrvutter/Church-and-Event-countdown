@@ -2,17 +2,21 @@
 
 A countdown timer for churches and events. You run it from your own screen, and the timer shows on the projector or stage screen, in front of any other program.
 
-## Install or update (one file)
+## Install or update
 
-1. Get `ChurchCountdownTimer-Setup.exe`, either from the Releases page or by running `BuildAndDeploy.bat`.
-2. Double-click it and choose **Yes** to install or update.
+1. Get `ChurchCountdownTimer-Setup.exe` from the Releases page, or make it with `BuildAndDeploy.bat`.
+2. Open it and follow the usual steps: Next, Install, Finish.
    - No administrator password is needed, and you don't need to install .NET separately.
-   - It installs for the current Windows user, in `%LOCALAPPDATA%\Programs\Church Countdown Timer`.
-   - It creates Desktop and Start menu shortcuts. The old version's "Church Countdown Timer" desktop shortcut is replaced.
-   - It appears in **Settings → Apps** (and the older "Uninstall a program" list), so you can remove it there.
-3. To update later, run a newer `ChurchCountdownTimer-Setup.exe`. Your settings are kept.
+   - It installs for the current Windows user, in `%LOCALAPPDATA%\Programs\Church Countdown Timer`, with Desktop and Start menu shortcuts.
+   - Remove it in **Settings → Apps**.
+3. To update, open a newer setup. Your settings are kept. If the timer is open, setup asks you to close it first, so it never closes it during a service.
 
-If you choose **No**, it runs once without installing, which is handy on a borrowed PC.
+## Why Windows may warn about it, and how that goes away
+
+Windows shows "Windows protected your PC" for any program that has no publisher signature, and for new signed ones until
+enough people have installed them. It is not a virus warning: Windows' own virus scan finds nothing in these files.
+Apps installed from the **Microsoft Store** never get that warning, because Microsoft checks and signs them itself.
+`setup\BuildStorePackage.ps1` makes the Store package (`dist\*.msix`); fill in the three values from Partner Center first.
 
 ## How it works on a Sunday
 
@@ -56,9 +60,10 @@ While the operator window is the active window, Space, ↑, ↓, →, R and H al
 
 ## Build from source
 
-You need the [.NET 8 SDK](https://dotnet.microsoft.com/download). Run `BuildAndDeploy.bat`. It creates `dist\ChurchCountdownTimer-Setup.exe`.
+You need the [.NET 8 SDK](https://dotnet.microsoft.com/download) and [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+Run `BuildAndDeploy.bat`. It creates `dist\ChurchCountdownTimer-Setup.exe`.
 
-For development, run `dotnet run --project ChurchCountdownTimer -- --portable`. The `--portable` switch skips the install prompt.
+For development, run `dotnet run --project ChurchCountdownTimer`.
 
 ## Requirements
 

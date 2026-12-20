@@ -35,7 +35,6 @@ public partial class App : Application
             w.Dispatcher.BeginInvoke(async () => { try { await w.SnapshotAsync(e.Args[1]); } catch (Exception ex) { File.WriteAllText(Path.Combine(e.Args[1], "error.txt"), ex.ToString()); } Shutdown(); });
             return;
         }
-        if (!Installer.HandleStartup(e.Args)) { Shutdown(); return; }
 
         // Only one timer at a time: two output windows would fight each other for the top spot.
         _instance = new Mutex(true, InstanceName, out bool first);

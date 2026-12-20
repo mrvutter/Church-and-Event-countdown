@@ -40,3 +40,7 @@ ChurchCountdownTimer.Installer/ChurchCountdownTimer.exe
 ChurchCountdownTimer.Installer/app/
 dist/
 tools/icon-sizes-preview.png
+
+publish/
+publish-store/
+*.msix

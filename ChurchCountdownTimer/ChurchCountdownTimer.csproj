@@ -9,13 +9,14 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyTitle>Church Countdown Timer</AssemblyTitle>
-    <AssemblyDescription>Countdown timer for speakers, preachers and events, with a dedicated projector output</AssemblyDescription>
-    <AssemblyCompany>Church Timer App</AssemblyCompany>
-    <AssemblyProduct>Church Countdown Timer</AssemblyProduct>
-    <AssemblyCopyright>Copyright © 2025</AssemblyCopyright>
-    <AssemblyVersion>2.3.0.0</AssemblyVersion>
-    <FileVersion>2.3.0.0</FileVersion>
-    <Version>2.3.0</Version>
+    <Description>Countdown timer for speakers, preachers and events, with a dedicated projector output</Description>
+    <Company>mrvutter</Company>
+    <Product>Church Countdown Timer</Product>
+    <Copyright>Copyright © 2026 mrvutter</Copyright>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AssemblyVersion>2.4.0.0</AssemblyVersion>
+    <FileVersion>2.4.0.0</FileVersion>
+    <Version>2.4.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
