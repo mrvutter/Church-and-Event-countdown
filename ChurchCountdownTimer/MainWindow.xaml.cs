@@ -68,8 +68,7 @@ public partial class MainWindow : Window
     private void LoadIntoUi()
     {
         var d = TimeSpan.FromSeconds(_s.DurationSeconds);
-        HoursInput.Text = ((int)d.TotalHours).ToString();
-        MinutesInput.Text = d.Minutes.ToString();
+        MinutesInput.Text = ((int)d.TotalMinutes).ToString();
         SecondsInput.Text = d.Seconds.ToString();
         UntilInput.Text = _s.UntilTime;
         LabelInput.Text = _s.Label;
@@ -87,7 +86,7 @@ public partial class MainWindow : Window
         DangerInput.Text = _s.DangerSeconds.ToString();
         OvertimeCheck.IsChecked = _s.AllowOvertime;
         FlashCheck.IsChecked = _s.FlashOvertime;
-        ProgressCheck.IsChecked = _s.ShowProgress;
+        ProgressCheck.IsChecked = _s.ShowProgressBar;
         ClockCheck.IsChecked = _s.ShowClock;
         RemoteCheck.IsChecked = _s.RemoteEnabled;
 
@@ -225,7 +224,7 @@ public partial class MainWindow : Window
         if (int.TryParse(DangerInput.Text, out var dangerSec) && dangerSec >= 0) _s.DangerSeconds = dangerSec;
         _s.AllowOvertime = OvertimeCheck.IsChecked == true;
         _s.FlashOvertime = FlashCheck.IsChecked == true;
-        _s.ShowProgress = ProgressCheck.IsChecked == true;
+        _s.ShowProgressBar = ProgressCheck.IsChecked == true;
         _s.ShowClock = ClockCheck.IsChecked == true;
         if (CurrentDisplay != null) _s.OutputDevice = CurrentDisplay.DeviceName;
     }
@@ -263,21 +262,24 @@ public partial class MainWindow : Window
         Preview.Render(st);
         if (_output.IsVisible) _output.View.Render(st);   // DisplayView skips frames where nothing changed
 
-        StartButton.Content = _engine.Mode == TimerMode.UntilTime ? "▶ Show on screen"
-            : _engine.IsRunning ? "❚❚ Pause" : _engine.Elapsed > TimeSpan.Zero ? "▶ Resume" : "▶ Start";
-        ShowHideButton.Content = _output.IsVisible ? "Hide from screen" : "Show on screen";
+        StartButton.Content = _engine.Mode == TimerMode.UntilTime
+                ? (_output.IsVisible ? "✓ ON THE PROJECTOR" : "▶ SHOW ON PROJECTOR")
+            : _engine.IsRunning ? "❚❚ PAUSE" : _engine.Elapsed > TimeSpan.Zero ? "▶ CONTINUE" : "▶ START";
+        StartButton.Background = new SolidColorBrush(_engine.IsRunning ? Color.FromRgb(0xB2, 0x6A, 0x00) : Color.FromRgb(0x1E, 0x8E, 0x3E));
+        ShowHideButton.Content = _output.IsVisible ? "Take the timer off the projector" : "Put on projector without starting";
+        PreviewHiddenBanner.Visibility = _output.IsVisible ? Visibility.Collapsed : Visibility.Visible;
         RunningHint.Visibility = _engine.Elapsed > TimeSpan.Zero && _engine.Mode == TimerMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
 
         var d = CurrentDisplay;
         if (_output.IsVisible && d != null)
         {
             OnAirBadge.Background = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
-            OnAirText.Text = $"● ON SCREEN {d.Number}";
+            OnAirText.Text = $"● ON THE PROJECTOR ({d.WindowsName})";
         }
         else
         {
             OnAirBadge.Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B));
-            OnAirText.Text = _outputWanted && d == null ? "OUTPUT SCREEN DISCONNECTED" : "NOT ON SCREEN";
+            OnAirText.Text = _outputWanted && d == null ? "PROJECTOR DISCONNECTED" : "NOT ON THE PROJECTOR";
         }
 
         StatusText.Text = StatusLine(d);
@@ -297,15 +299,13 @@ public partial class MainWindow : Window
 
     private string StatusLine(DisplayInfo? d)
     {
-        if (d == null) return "No output screen found. Connect the projector, then it is picked up automatically.";
-        var me = Native.MonitorFromWindow(new WindowInteropHelper(this).Handle, Native.MONITOR_DEFAULTTONEAREST);
-        var where = $"Output goes to screen {d.Number} ({d.Bounds.Width}×{d.Bounds.Height})";
+        if (d == null) return "No projector found. Connect it and it is picked up automatically.";
         if (_displays.Count == 1)
-            where += ". Only one screen is connected, so the timer will cover this window: use Ctrl+Alt+H to hide it";
-        else if (d.IsPrimary)
-            where += ". That is your main screen; pick the projector in Output screen";
-        var top = _s.KeepOnTop ? $"kept in front of other programs (pushed back on top {_output.ReassertCount}×)" : "other programs may cover it";
-        return $"{where}. {(_s.Overlay ? "Corner timer" : "Full screen")}, {top}.";
+            return "Only one screen is connected, so the timer will cover this window. Connect the projector, or press Ctrl+Shift+F10 to take the timer off.";
+        if (d.IsPrimary)
+            return $"Careful: the timer is set to go on {d.WindowsName}, which is this main screen. Choose the projector under More settings.";
+        return $"The timer goes on {d.WindowsName} ({d.Bounds.Width}×{d.Bounds.Height}), in front of EasyWorship."
+               + (_s.KeepOnTop ? "" : " (Keep-in-front is off, so EasyWorship can cover it.)");
     }
 
     private DisplayState BuildState()
@@ -410,7 +410,7 @@ public partial class MainWindow : Window
             else failed.Add(what);
         }
         HotkeyHint.Text = working.Count > 0
-            ? "Shortcuts that work even while EasyWorship is the active window:  " + string.Join("  ·  ", working)
+            ? "Keyboard shortcuts (work even while you are in EasyWorship):\n" + string.Join("   ·   ", working)
             : "";
         if (failed.Count > 0)
         {
@@ -440,16 +440,15 @@ public partial class MainWindow : Window
     private TimeSpan? InputDuration()
     {
         static int N(string t) => int.TryParse(t.Trim(), out var v) && v >= 0 ? v : -1;
-        int h = N(HoursInput.Text), m = N(MinutesInput.Text), s = N(SecondsInput.Text);
-        if (h < 0 || m < 0 || s < 0) return null;
-        return new TimeSpan(h, m, s);
+        int m = N(MinutesInput.Text), s = N(SecondsInput.Text);
+        if (m < 0 || s < 0) return null;
+        return TimeSpan.FromMinutes(m) + TimeSpan.FromSeconds(s);
     }
 
     private void SetDurationFromPreset(TimeSpan d)
     {
         _loading = true;
-        HoursInput.Text = ((int)d.TotalHours).ToString();
-        MinutesInput.Text = d.Minutes.ToString();
+        MinutesInput.Text = ((int)d.TotalMinutes).ToString();
         SecondsInput.Text = d.Seconds.ToString();
         _loading = false;
         if (_engine.Mode != TimerMode.Countdown) ModeCountdown.IsChecked = true;
@@ -561,9 +560,9 @@ public partial class MainWindow : Window
     private void StartRemote()
     {
         StopRemote();
-        if (string.IsNullOrEmpty(_s.RemotePin))
+        if (string.IsNullOrEmpty(_s.RemotePin) || _s.RemotePin.Length < 8)
         {
-            _s.RemotePin = Random.Shared.Next(1000, 9999).ToString();
+            _s.RemotePin = System.Security.Cryptography.RandomNumberGenerator.GetInt32(10_000_000, 100_000_000).ToString();
             _s.Save();
         }
         try

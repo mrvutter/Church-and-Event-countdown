@@ -18,6 +18,8 @@ public sealed class RemoteServer : IDisposable
     private readonly Func<string> _stateJson;
     private readonly Action<string, string> _command;
     private readonly string _pin;
+    // After 5 wrong codes a device is locked out for 10 minutes, so the code cannot be guessed.
+    private readonly Dictionary<IPAddress, (int fails, DateTime until)> _fails = new();
 
     public int Port { get; }
 
@@ -74,8 +76,20 @@ public sealed class RemoteServer : IDisposable
                 query.TryGetValue("k", out var key);
 
                 if (path == "/favicon.ico") { await Write(stream, 404, "text/plain", "not found"); return; }
-                if (key != _pin)
+                var ip = (client.Client.RemoteEndPoint as IPEndPoint)?.Address ?? IPAddress.None;
+                bool locked;
+                lock (_fails) locked = _fails.TryGetValue(ip, out var f) && f.until > DateTime.UtcNow;
+                bool ok = !locked && key != null && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(_pin));
+                if (!ok)
                 {
+                    lock (_fails)
+                    {
+                        var f = _fails.GetValueOrDefault(ip);
+                        f.fails++;
+                        if (f.fails >= 5) { f.until = DateTime.UtcNow.AddMinutes(10); f.fails = 0; }
+                        _fails[ip] = f;
+                    }
                     await Write(stream, 403, "text/html; charset=utf-8",
                         "<meta name=viewport content='width=device-width'><body style='font:20px sans-serif;background:#111;color:#eee;padding:30px'>" +
                         "Open the exact link shown in the Countdown Timer window (it includes the access code).</body>");

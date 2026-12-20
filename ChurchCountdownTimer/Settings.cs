@@ -23,7 +23,7 @@ public sealed class Settings
     public int DangerSeconds { get; set; } = 30;
     public bool AllowOvertime { get; set; } = true;
     public bool FlashOvertime { get; set; } = true;
-    public bool ShowProgress { get; set; } = true;
+    public bool ShowProgressBar { get; set; }
     public bool ShowClock { get; set; }
     public string Label { get; set; } = "";
 

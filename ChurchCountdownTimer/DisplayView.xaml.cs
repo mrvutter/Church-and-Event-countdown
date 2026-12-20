@@ -49,7 +49,7 @@ public partial class DisplayView : UserControl
         LabelText.Foreground = new SolidColorBrush(text);
         ClockText.Foreground = new SolidColorBrush(text);
         _last = null;
-        ProgressHost.Visibility = s.ShowProgress ? Visibility.Visible : Visibility.Collapsed;
+        ProgressHost.Visibility = s.ShowProgressBar ? Visibility.Visible : Visibility.Collapsed;
         ClockText.Visibility = s.ShowClock ? Visibility.Visible : Visibility.Collapsed;
     }
 

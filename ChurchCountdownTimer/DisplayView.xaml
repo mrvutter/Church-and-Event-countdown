@@ -22,7 +22,7 @@
 
                         <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="Both">
                             <TextBlock x:Name="TimeText" Text="05:00" FontFamily="Segoe UI" FontWeight="Bold"
-                                       Foreground="White" Margin="0,-40,0,-20"/>
+                                       FontSize="400" Foreground="White"/>
                         </Viewbox>
 
                         <Border x:Name="MessageBand" Grid.Row="2" CornerRadius="24" Background="#E6FFC107"
