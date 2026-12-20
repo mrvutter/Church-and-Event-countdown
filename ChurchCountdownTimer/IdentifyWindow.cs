@@ -17,7 +17,7 @@ internal static class IdentifyWindow
             ShowInTaskbar = false, ShowActivated = false, Topmost = true, ResizeMode = ResizeMode.NoResize,
             Content = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(235, 0x14, 0x12, 0x0B)), CornerRadius = new CornerRadius(30),
+                Background = new SolidColorBrush(Color.FromArgb(235, 0x14, 0x14, 0x14)), CornerRadius = new CornerRadius(30),
                 Child = new Viewbox
                 {
                     Margin = new Thickness(20),

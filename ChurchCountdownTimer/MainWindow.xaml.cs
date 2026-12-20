@@ -262,7 +262,7 @@ public partial class MainWindow : Window
 
     // ───────────────────────── the clock ─────────────────────────
 
-    private static readonly Brush KeyOnAmber = new SolidColorBrush(Color.FromArgb(0xB3, 0x14, 0x12, 0x0B));
+    private static readonly Brush KeyOnAmber = new SolidColorBrush(Color.FromArgb(0xB3, 0x14, 0x14, 0x14));
 
     private void Tick()
     {

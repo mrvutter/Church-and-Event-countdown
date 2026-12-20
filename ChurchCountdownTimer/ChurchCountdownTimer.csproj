@@ -10,9 +10,9 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyTitle>Church Countdown Timer</AssemblyTitle>
     <Description>Countdown timer for speakers, preachers and events, with a dedicated projector output</Description>
-    <Company>mrvutter</Company>
+    <Company>Vutter Limited</Company>
     <Product>Church Countdown Timer</Product>
-    <Copyright>Copyright © 2026 mrvutter</Copyright>
+    <Copyright>Copyright © 2026 Vutter Limited</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AssemblyVersion>2.4.0.0</AssemblyVersion>
     <FileVersion>2.4.0.0</FileVersion>

@@ -159,7 +159,7 @@
                                     <TextBlock x:Name="StartText" Text="START" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Label x:Name="StartKey" Style="{StaticResource Key}" Content="Space" Foreground="#B314120B" Background="#1F14120B" Margin="0,0,14,0"/>
+                            <Label x:Name="StartKey" Style="{StaticResource Key}" Content="Space" Foreground="#B3141414" Background="#1F141414" Margin="0,0,14,0"/>
                         </Grid>
                         <UniformGrid Rows="1" Margin="-4,4,-4,0">
                             <Button Style="{StaticResource Act}" Click="Minus1_Click" Content="−1 min"/>
@@ -180,7 +180,7 @@
 
         <!-- Settings: a drawer over the right-hand side -->
         <Grid x:Name="SettingsLayer" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
-            <Border Background="#8C0D0C07" MouseLeftButtonDown="Scrim_Click"/>
+            <Border Background="#8C0E0E0E" MouseLeftButtonDown="Scrim_Click"/>
             <Border x:Name="SettingsPanel" Width="460" HorizontalAlignment="Right" Background="{StaticResource B.Card}" BorderBrush="{StaticResource B.LineStrong}" BorderThickness="1,0,0,0">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="24,16,12,16">
