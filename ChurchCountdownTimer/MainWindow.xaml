@@ -1,4 +1,4 @@
-﻿<Window x:Class="ChurchCountdownTimer.MainWindow"
+<Window x:Class="ChurchCountdownTimer.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ChurchCountdownTimer"
@@ -241,7 +241,7 @@
                                     <TextBlock Grid.Column="3" Text="Red when seconds left:" VerticalAlignment="Center"/>
                                     <TextBox x:Name="DangerInput" Grid.Column="4" TextChanged="Look_Changed" GotKeyboardFocus="SelectAll"/>
                                 </Grid>
-                                <CheckBox x:Name="OvertimeCheck" Content="After 00:00, keep counting how far over time (+00:45)" Checked="Look_Changed" Unchecked="Look_Changed"/>
+                                <CheckBox x:Name="OvertimeCheck" Content="After 00:00, keep counting how far over time (−00:45)" Checked="Look_Changed" Unchecked="Look_Changed"/>
                                 <CheckBox x:Name="FlashCheck" Content="Blink when over time" Checked="Look_Changed" Unchecked="Look_Changed"/>
                                 <CheckBox x:Name="FlashMessageCheck" Content="Blink a new message for 5 seconds" IsChecked="True"/>
                                 <CheckBox x:Name="ProgressCheck" Content="Show a progress bar under the timer" Checked="Look_Changed" Unchecked="Look_Changed"/>

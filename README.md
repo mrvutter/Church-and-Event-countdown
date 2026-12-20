@@ -41,7 +41,7 @@ While the operator window is the active window, Space, ↑, ↓, →, R and H al
   - Count down
   - Count to a clock time ("Service begins in…" until 10:30)
   - Count up
-- **Overtime:** after zero it keeps counting in red (+00:45) and blinks. This can be turned off.
+- **Overtime:** after zero it keeps counting in red (−00:45) and blinks. This can be turned off.
 - **Warnings:** the timer turns yellow and then red at the times you choose.
 - **Message to the speaker:** type a message or pick a quick one ("Please wrap up"). It blinks for 5 seconds so it gets noticed.
 - **Corner timer mode:** a small timer sits over the EasyWorship slides. You choose the corner, the size and how see-through it is.

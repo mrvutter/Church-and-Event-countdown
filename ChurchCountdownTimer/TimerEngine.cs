@@ -99,7 +99,7 @@ public sealed class TimerEngine
         if (mode == TimerMode.CountUp) return Hms((long)Math.Floor(Math.Max(0, t.TotalSeconds)));
         if (t.Ticks > 0) return Hms((long)Math.Ceiling(t.TotalSeconds - 1e-9));
         long over = (long)Math.Floor(-t.TotalSeconds);
-        return over == 0 ? "00:00" : "+" + Hms(over);
+        return over == 0 ? "00:00" : "\u2212" + Hms(over);   // minus: time over
     }
 
     private static string Hms(long s)
