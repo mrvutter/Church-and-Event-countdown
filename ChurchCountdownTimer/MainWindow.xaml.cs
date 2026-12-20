@@ -15,7 +15,9 @@ namespace ChurchCountdownTimer;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private readonly Settings _s = Settings.Load();
+    private static Brush B(string name) => (Brush)Application.Current.FindResource("B." + name);
+
+    private readonly Settings _s = App.TestMode ? new Settings() : Settings.Load();
     private readonly TimerEngine _engine = new();
     private readonly OutputWindow _output = new();
     private readonly DispatcherTimer _ui = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
@@ -56,7 +58,7 @@ public partial class MainWindow : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(hwnd)!.AddHook(WndProc);
-            RegisterHotkeys(hwnd);
+            if (!App.TestMode) RegisterHotkeys(hwnd);
         };
         PreviewKeyDown += OnPreviewKeyDown;
         Closing += (_, _) => Shutdown();
@@ -99,7 +101,7 @@ public partial class MainWindow : Window
         foreach (var part in _s.Presets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (!int.TryParse(part, out var min) || min <= 0) continue;
-            var b = new Button { Content = $"{min} min", Style = (Style)FindResource("Btn"), Padding = new Thickness(12, 6, 12, 6) };
+            var b = new Button { Content = $"{min} min", Style = (Style)FindResource("Btn") };
             b.Click += (_, _) => SetDurationFromPreset(TimeSpan.FromMinutes(min));
             PresetPanel.Children.Add(b);
         }
@@ -110,7 +112,7 @@ public partial class MainWindow : Window
         QuickMessagePanel.Children.Clear();
         foreach (var msg in _s.QuickMessages)
         {
-            var b = new Button { Content = msg, Style = (Style)FindResource("Btn"), Padding = new Thickness(10, 5, 10, 5), FontSize = 13 };
+            var b = new Button { Content = msg, Style = (Style)FindResource("Btn"), FontSize = 13 };
             b.Click += (_, _) => { MessageInput.Text = msg; SetMessage(msg); };
             QuickMessagePanel.Children.Add(b);
         }
@@ -150,7 +152,7 @@ public partial class MainWindow : Window
 
     private static void MarkSwatch(Button b, bool selected)
     {
-        b.BorderBrush = selected ? new SolidColorBrush(Color.FromRgb(0x2F, 0x7C, 0xF6)) : Brushes.Gray;
+        b.BorderBrush = selected ? B("Accent") : B("LineStrong");
         b.BorderThickness = new Thickness(selected ? 4 : 1);
     }
 
@@ -199,7 +201,7 @@ public partial class MainWindow : Window
         MarkSelectedSwatches();
 
         var d = CurrentDisplay;
-        if (d != null)
+        if (d != null && !App.TestMode)
         {
             _output.SetTarget(OutputRect(d));
             if (_outputWanted && !_output.IsVisible)
@@ -265,7 +267,7 @@ public partial class MainWindow : Window
         StartButton.Content = _engine.Mode == TimerMode.UntilTime
                 ? (_output.IsVisible ? "✓ ON THE PROJECTOR" : "▶ SHOW ON PROJECTOR")
             : _engine.IsRunning ? "❚❚ PAUSE" : _engine.Elapsed > TimeSpan.Zero ? "▶ CONTINUE" : "▶ START";
-        StartButton.Background = new SolidColorBrush(_engine.IsRunning ? Color.FromRgb(0xB2, 0x6A, 0x00) : Color.FromRgb(0x1E, 0x8E, 0x3E));
+        StartButton.Background = B(_engine.IsRunning ? "Warn" : "Go");
         ShowHideButton.Content = _output.IsVisible ? "Take the timer off the projector" : "Put on projector without starting";
         PreviewHiddenBanner.Visibility = _output.IsVisible ? Visibility.Collapsed : Visibility.Visible;
         RunningHint.Visibility = _engine.Elapsed > TimeSpan.Zero && _engine.Mode == TimerMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
@@ -273,13 +275,13 @@ public partial class MainWindow : Window
         var d = CurrentDisplay;
         if (_output.IsVisible && d != null)
         {
-            OnAirBadge.Background = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
-            OnAirText.Text = $"● ON THE PROJECTOR ({d.WindowsName})";
+            OnAirBadge.Background = B("Stop");
+            OnAirText.Text = $"● On the projector ({d.WindowsName})";
         }
         else
         {
-            OnAirBadge.Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B));
-            OnAirText.Text = _outputWanted && d == null ? "PROJECTOR DISCONNECTED" : "NOT ON THE PROJECTOR";
+            OnAirBadge.Background = B("Field");
+            OnAirText.Text = _outputWanted && d == null ? "Projector disconnected" : "Not on the projector";
         }
 
         StatusText.Text = StatusLine(d);
@@ -303,7 +305,7 @@ public partial class MainWindow : Window
         if (_displays.Count == 1)
             return "Only one screen is connected, so the timer will cover this window. Connect the projector, or press Ctrl+Shift+F10 to take the timer off.";
         if (d.IsPrimary)
-            return $"Careful: the timer is set to go on {d.WindowsName}, which is this main screen. Choose the projector under More settings.";
+            return $"Careful: the timer is set to go on {d.WindowsName}, which is this main screen. Choose the projector in Settings (the gear, top right).";
         return $"The timer goes on {d.WindowsName} ({d.Bounds.Width}×{d.Bounds.Height}), in front of EasyWorship."
                + (_s.KeepOnTop ? "" : " (Keep-in-front is off, so EasyWorship can cover it.)");
     }
@@ -337,7 +339,7 @@ public partial class MainWindow : Window
     private void ShowOutput()
     {
         _outputWanted = true;
-        if (CurrentDisplay == null) return;
+        if (CurrentDisplay == null || App.TestMode) return;
         _output.SetTarget(OutputRect(CurrentDisplay));
         _output.View.Render(BuildState());
         _output.ShowOutput();
@@ -410,7 +412,7 @@ public partial class MainWindow : Window
             else failed.Add(what);
         }
         HotkeyHint.Text = working.Count > 0
-            ? "Keyboard shortcuts (work even while you are in EasyWorship):\n" + string.Join("   ·   ", working)
+            ? "These work even while you are in EasyWorship:\n" + string.Join("\n", working)
             : "";
         if (failed.Count > 0)
         {
@@ -421,6 +423,11 @@ public partial class MainWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (SettingsLayer.Visibility == Visibility.Visible)   // keys belong to the settings while they are open
+        {
+            if (e.Key == Key.Escape && Keyboard.FocusedElement is not ComboBoxItem) { CloseSettings(); e.Handled = true; }
+            return;
+        }
         if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider) return;
         switch (e.Key)
         {
@@ -461,7 +468,7 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         var d = InputDuration();
-        ((TextBox)sender).BorderBrush = d == null ? Brushes.IndianRed : new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B));
+        MarkInput((TextBox)sender, d != null);
         if (d == null) return;
         _s.DurationSeconds = (int)d.Value.TotalSeconds;
         // Never change a live timer under the speaker because someone is typing.
@@ -477,6 +484,11 @@ public partial class MainWindow : Window
         _s.Save();
     }
 
+    private static void MarkInput(TextBox box, bool valid)
+    {
+        if (valid) box.ClearValue(BorderBrushProperty); else box.BorderBrush = B("Stop");
+    }
+
     private void ApplyUntilTarget()
     {
         if (DateTime.TryParse(UntilInput.Text, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out var t) ||
@@ -487,12 +499,12 @@ public partial class MainWindow : Window
             if (target < DateTime.Now.AddHours(-1)) target = target.AddDays(1);
             _engine.SetTarget(target);
             UntilHint.Text = $"Counting to {target:dddd h:mm tt}.";
-            UntilInput.BorderBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B));
+            MarkInput(UntilInput, true);
         }
         else
         {
             UntilHint.Text = "Type a time like 10:30 or 6:45 PM.";
-            UntilInput.BorderBrush = Brushes.IndianRed;
+            MarkInput(UntilInput, false);
         }
     }
 
@@ -533,8 +545,19 @@ public partial class MainWindow : Window
 
     private void LabelPreset_Click(object sender, RoutedEventArgs e)
     {
-        var text = (string)((Button)sender).Content;
-        LabelInput.Text = text == "(none)" ? "" : text;
+        LabelInput.Text = sender == NoTitleButton ? "" : (string)((Button)sender).Content;
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (SettingsLayer.Visibility == Visibility.Visible) CloseSettings(); else SettingsLayer.Visibility = Visibility.Visible;
+    }
+    private void Scrim_Click(object sender, MouseButtonEventArgs e) => CloseSettings();
+    private void CloseSettings()
+    {
+        SettingsLayer.Visibility = Visibility.Collapsed;
+        Keyboard.ClearFocus();   // so Space goes back to start / pause
+        Focus();
     }
 
     private void Look_Changed(object sender, RoutedEventArgs e) => ApplyLookAndPlacement();

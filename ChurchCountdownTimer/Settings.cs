@@ -58,6 +58,7 @@ public sealed class Settings
 
     public void Save()
     {
+        if (App.TestMode) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
