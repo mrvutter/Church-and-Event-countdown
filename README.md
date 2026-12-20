@@ -1,6 +1,6 @@
 # Church & Event Countdown Timer
 
-A countdown timer for churches and events. You run it from your own screen, and the timer shows on the projector or stage screen, in front of EasyWorship, Bible Show or anything else.
+A countdown timer for churches and events. You run it from your own screen, and the timer shows on the projector or stage screen, in front of any other program.
 
 ## Install or update (one file)
 
@@ -17,11 +17,11 @@ If you choose **No**, it runs once without installing, which is handy on a borro
 ## How it works on a Sunday
 
 - **Two windows.** The *operator window* stays on your own screen and shows a live preview. The *output* goes to the screen you pick under **Output screen**, which is the projector by default. Click **Identify** to flash each screen's number.
-- **Stays in front.** The output keeps itself above EasyWorship's live output and other "always on top" programs. It checks four times a second, and also as soon as another program comes to the front. To let EasyWorship cover it, untick *Keep the timer in front*.
+- **Stays in front.** The output keeps itself above your presentation software and other "always on top" programs. It checks four times a second, and also as soon as another program comes to the front. To let other programs cover it, untick *Keep the timer in front*.
 - **Doesn't get in the way.** The output never takes the keyboard, never appears in the taskbar or Alt+Tab, and mouse clicks pass straight through it.
 - **Projector unplugged?** The timer comes off the screen instead of jumping onto your laptop, and goes back once the projector is reconnected.
 
-### Shortcuts that work even while EasyWorship is the active window
+### Shortcuts that work even while another program is the active window
 
 | Keys | Action |
 |---|---|
@@ -44,7 +44,7 @@ While the operator window is the active window, Space, ↑, ↓, →, R and H al
 - **Overtime:** after zero it keeps counting in red (−00:45) and blinks. This can be turned off.
 - **Warnings:** the timer turns yellow and then red at the times you choose.
 - **Message to the speaker:** type a message or pick a quick one ("Please wrap up"). It blinks for 5 seconds so it gets noticed.
-- **Corner timer mode:** a small timer sits over the EasyWorship slides. You choose the corner, the size and how see-through it is.
+- **Corner timer mode:** a small timer sits over the slides. You choose the corner, the size and how see-through it is.
 - **Display options:** a title above the timer, a progress bar and the time of day.
 - **Phone remote:** start, pause, add time and send messages from a phone on the church Wi-Fi, protected by a 4-digit code.
 - **Stays reliable:**

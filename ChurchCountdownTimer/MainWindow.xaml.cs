@@ -324,8 +324,8 @@ public partial class MainWindow : Window
             return "Only one screen is connected, so the timer will cover this window. Connect the projector, or press Ctrl+Shift+F10 to take the timer off.";
         if (d.IsPrimary)
             return $"Careful: the timer is set to go on {d.WindowsName}, which is this main screen. Choose the projector in Settings (the gear, top right).";
-        return $"The timer goes on {d.WindowsName} ({d.Bounds.Width}×{d.Bounds.Height}), in front of EasyWorship."
-               + (_s.KeepOnTop ? "" : " (Keep-in-front is off, so EasyWorship can cover it.)");
+        return $"The timer goes on {d.WindowsName} ({d.Bounds.Width}×{d.Bounds.Height}), in front of your other programs."
+               + (_s.KeepOnTop ? "" : " (Keep-in-front is off, so other programs can cover it.)");
     }
 
     private DisplayState BuildState()
@@ -408,7 +408,7 @@ public partial class MainWindow : Window
 
     private void RegisterHotkeys(IntPtr hwnd)
     {
-        // Many PCs already have Ctrl+Alt shortcuts taken (graphics drivers, EasyWorship, keyboard tools),
+        // Many PCs already have Ctrl+Alt shortcuts taken (graphics drivers, keyboard tools),
         // so each action tries a neat F-key row first, then fallbacks, and the panel lists what really works.
         const uint cs = Native.MOD_CONTROL | Native.MOD_SHIFT, ca = Native.MOD_CONTROL | Native.MOD_ALT;
         var actions = new (Hk id, string what, (uint mods, uint vk, string name)[] keys)[]
@@ -430,7 +430,7 @@ public partial class MainWindow : Window
             else failed.Add(what);
         }
         HotkeyHint.Text = working.Count > 0
-            ? "These work even while you are in EasyWorship:\n" + string.Join("\n", working)
+            ? "These work even while you are in another program:\n" + string.Join("\n", working)
             : "";
         if (failed.Count > 0)
         {

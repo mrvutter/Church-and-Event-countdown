@@ -91,7 +91,7 @@ public sealed class RemoteServer : IDisposable
                         _fails[ip] = f;
                     }
                     await Write(stream, 403, "text/html; charset=utf-8",
-                        "<meta name=viewport content='width=device-width'><body style='font:20px sans-serif;background:#111;color:#eee;padding:30px'>" +
+                        "<meta name=viewport content='width=device-width'><body style='font:18px system-ui,sans-serif;background:#14120b;color:#edecec;padding:30px'>" +
                         "Open the exact link shown in the Countdown Timer window (it includes the access code).</body>");
                     return;
                 }
@@ -154,13 +154,13 @@ public sealed class RemoteServer : IDisposable
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Countdown Remote</title>
 <style>
- body{margin:0;font-family:Segoe UI,system-ui,sans-serif;background:#111418;color:#eee;padding:16px}
- #time{font-size:22vw;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
- #info{text-align:center;color:#9aa3ad;margin-bottom:14px;min-height:1.3em}
- .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
- button{font-size:20px;padding:18px 6px;border:0;border-radius:12px;background:#2a3038;color:#fff}
- button:active{filter:brightness(1.4)} .big{grid-column:span 3;background:#2f7cf6;font-size:24px}
- .red{background:#b3261e} input{width:100%;box-sizing:border-box;font-size:18px;padding:14px;border-radius:12px;border:0;margin-bottom:10px}
+ body{margin:0;font-family:Geist,system-ui,-apple-system,"Segoe UI",sans-serif;background:#14120b;color:#edecec;padding:16px;-webkit-font-smoothing:antialiased}
+ #time{font-size:23vw;font-weight:700;letter-spacing:-.02em;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+ #info{text-align:center;color:#96948f;font-size:15px;margin-bottom:16px;min-height:1.3em}
+ .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px}
+ button{font-family:inherit;font-size:17px;font-weight:500;line-height:24px;padding:16px 6px;border:0;border-radius:10px;background:#2b2923;color:#edecec;box-shadow:inset 0 1px #ffffff14;transition:transform .12s}
+ button:active{transform:scale(.97);filter:brightness(1.25)} .big{grid-column:span 3;background:#c08532;color:#14120b;font-weight:600}
+ .red{background:#3a2016;color:#e8917e} input{width:100%;box-sizing:border-box;font-family:inherit;font-size:17px;padding:14px;border-radius:10px;border:1px solid #403e38;background:#201e18;color:#edecec;margin-bottom:8px}
 </style></head><body>
 <div id="time">--:--</div><div id="info"></div>
 <div class="g"><button class="big" id="go" onclick="c('toggle')">Start / Pause</button>

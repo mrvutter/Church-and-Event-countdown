@@ -8,7 +8,7 @@ public sealed class DisplayInfo
     internal Native.RECT Bounds { get; init; }
     public bool IsPrimary { get; init; }
 
-    /// <summary>The number Windows itself uses (\\.\DISPLAY4 is "Display 4"), so it matches EasyWorship and Windows Settings.</summary>
+    /// <summary>The number Windows itself uses (\\.\DISPLAY4 is "Display 4"), so it matches Windows Settings and other programs.</summary>
     public string WindowsName
     {
         get
@@ -19,7 +19,7 @@ public sealed class DisplayInfo
     }
 
     public string Label =>
-        $"Screen {Number}  ({WindowsName}{(IsPrimary ? ", main screen" : "")})  —  {Bounds.Width} × {Bounds.Height}";
+        $"Screen {Number} ({WindowsName}{(IsPrimary ? ", main screen" : "")})";
 
     public override string ToString() => Label;
 

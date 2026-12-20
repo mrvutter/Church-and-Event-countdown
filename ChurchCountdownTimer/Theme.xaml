@@ -3,7 +3,7 @@
     <!--
         The dark theme shared by Live Scripture and the Church Countdown Timer. Every control is drawn here, so nothing falls back to the
         light Windows look. Rules followed:
-          * press feedback: a 2% shrink in 120 ms with a strong ease-out (mouse presses only);
+          * press feedback: a 3% shrink in 120 ms with a strong ease-out (mouse presses only);
           * hover is a quick colour change, not movement; keyboard actions are never animated;
           * nested corners are concentric (outer radius = inner radius + padding);
           * a clear light focus ring shows where the keyboard is.
@@ -11,8 +11,9 @@
 
 
         <!-- ===== Palette =====
-             The neutrals and the amber (its Build button) are Cursor's dark mode (cursor.com, read 20 Dec 2026): a warm near-black, one step up for
-             the working pane, and lines that are the text colour at 10%. Sizes follow T3 Code: 28 px controls, small corners.
+             A warm near-black, one step up for the working pane, and lines that are the text colour at 10%.
+             Measures: everything sits on a 4 px grid; controls are 32 high with 12 at the sides and 8 px corners; labels are medium weight;
+             text is 14 to read and 12 for small print.
              Colour always means something: amber = the main action, a scripture reference or a switch that is on; the warm red = on the screen now, and taking it off. -->
         <SolidColorBrush x:Key="B.Window" Color="#14120B"/>
         <SolidColorBrush x:Key="B.Card" Color="#1B1913"/>
@@ -42,6 +43,8 @@
         <SolidColorBrush x:Key="B.Slide" Color="#0D0C07"/>
         <SolidColorBrush x:Key="B.HoverWash" Color="#0FEDECEC"/>
         <SolidColorBrush x:Key="B.PressWash" Color="#22000000"/>
+        <!-- Geist travels inside the program (SIL Open Font License, see Fonts), so every computer shows the same letters. -->
+        <FontFamily x:Key="F.Text">pack://application:,,,/Fonts/#Geist, Segoe UI Variable Text, Segoe UI</FontFamily>
         <FontFamily x:Key="F.Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
         <!-- Hover: a quick fade, so moving across the window feels soft but never slow. -->
@@ -56,16 +59,16 @@
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Rectangle Margin="-2" RadiusX="8" RadiusY="8" Stroke="#C2C1BE" StrokeThickness="1.5" SnapsToDevicePixels="True"/>
+                        <Rectangle Margin="-2" RadiusX="10" RadiusY="10" Stroke="#C2C1BE" StrokeThickness="1.5" SnapsToDevicePixels="True"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <!-- Shared press animation: 0.98 in, back to 1, 120 ms ease-out. -->
+        <!-- Shared press animation: 0.97 in, back to 1, 120 ms ease-out. -->
         <Storyboard x:Key="PressIn">
-            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="0.98" Duration="0:0:0.12" EasingFunction="{StaticResource EaseOut}"/>
-            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="0.98" Duration="0:0:0.12" EasingFunction="{StaticResource EaseOut}"/>
+            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="0.97" Duration="0:0:0.12" EasingFunction="{StaticResource EaseOut}"/>
+            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="0.97" Duration="0:0:0.12" EasingFunction="{StaticResource EaseOut}"/>
         </Storyboard>
         <Storyboard x:Key="PressOut">
             <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.16" EasingFunction="{StaticResource EaseOut}"/>
@@ -79,10 +82,11 @@
             <Setter Property="Background" Value="{StaticResource B.Raised}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="10,0"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="MinHeight" Value="32"/>
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -90,9 +94,12 @@
                         <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5" Background="Transparent">
                             <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
                             <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6"/>
-                            <Border x:Name="Wash" CornerRadius="6" Background="{StaticResource B.HoverWash}" Opacity="0"/>
-                            <Border x:Name="Press" CornerRadius="6" Background="{StaticResource B.PressWash}" Visibility="Collapsed"/>
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8"/>
+                            <Border x:Name="Edge" CornerRadius="8" BorderThickness="1" IsHitTestVisible="False">
+                                <Border.BorderBrush><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#1FFFFFFF" Offset="0"/><GradientStop Color="#0AFFFFFF" Offset="0.35"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush></Border.BorderBrush>
+                            </Border>
+                            <Border x:Name="Wash" CornerRadius="8" Background="{StaticResource B.HoverWash}" Opacity="0"/>
+                            <Border x:Name="Press" CornerRadius="8" Background="{StaticResource B.PressWash}" Visibility="Collapsed"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -105,7 +112,8 @@
                                 <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource PressIn}"/></Trigger.EnterActions>
                                 <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource PressOut}"/></Trigger.ExitActions>
                             </Trigger>
-                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.38"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+                            <Trigger Property="Background" Value="Transparent"><Setter TargetName="Edge" Property="Visibility" Value="Collapsed"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.42"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -114,7 +122,6 @@
 
         <!-- Big action buttons (Show, Hide, Listen). -->
         <Style x:Key="Big" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="MinHeight" Value="40"/>
@@ -124,7 +131,6 @@
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="{StaticResource B.Light}"/>
             <Setter Property="Foreground" Value="{StaticResource B.OnLight}"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#D3D2CF"/></Trigger></Style.Triggers>
         </Style>
 
@@ -172,16 +178,16 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CaretBrush" Value="{StaticResource B.Text}"/>
             <Setter Property="SelectionBrush" Value="{StaticResource B.Accent}"/>
-            <Setter Property="Padding" Value="8,4"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinHeight" Value="32"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
                             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -199,8 +205,8 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="B" Background="{StaticResource B.Field}" BorderBrush="{StaticResource B.Line}" BorderThickness="1" CornerRadius="6">
-                            <Path x:Name="Chevron" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,9,0"
+                        <Border x:Name="B" Background="{StaticResource B.Field}" BorderBrush="{StaticResource B.Line}" BorderThickness="1" CornerRadius="8">
+                            <Path x:Name="Chevron" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,11,0"
                                   Data="M 0 0 L 3.5 3.5 L 7 0" Stroke="{StaticResource B.Muted}" StrokeThickness="1.2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                         </Border>
@@ -221,8 +227,8 @@
 
         <Style TargetType="ComboBox">
             <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="MinHeight" Value="32"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
@@ -232,7 +238,7 @@
                         <Grid>
                             <ToggleButton Style="{StaticResource ComboToggle}" ClickMode="Press"
                                           IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <ContentPresenter Margin="9,0,24,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
+                            <ContentPresenter Margin="11,0,28,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
                                               Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               TextBlock.Foreground="{StaticResource B.Text}"/>
                             <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False"
@@ -254,7 +260,7 @@
         <Style TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
             <Setter Property="Padding" Value="8,5"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -503,6 +509,7 @@
 
         <!-- ===== Tooltips ===== -->
         <Style TargetType="ToolTip">
+            <Setter Property="FontFamily" Value="{StaticResource F.Text}"/>
             <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="HasDropShadow" Value="False"/>
@@ -518,7 +525,7 @@
             </Setter>
         </Style>
 
-        <!-- ===== Rows in the Found / History lists: edge to edge, the chosen one filled ===== -->
+        <!-- ===== Rows in the Found / History lists: the chosen one filled ===== -->
         <Style TargetType="ListBoxItem" x:Key="RowItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -526,7 +533,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="B" Background="Transparent" Padding="14,9,12,10"><ContentPresenter/></Border>
+                        <Border x:Name="B" Background="Transparent" CornerRadius="8" Margin="6,0,6,2" Padding="10,9,10,10"><ContentPresenter/></Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{StaticResource B.Card}"/></Trigger>
                             <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="Background" Value="{StaticResource B.FieldHover}"/></Trigger>
@@ -540,36 +547,38 @@
         <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource B.Soft}"/>
-            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Padding" Value="10,0"/>
             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource B.Text}"/></Trigger></Style.Triggers>
         </Style>
         <Style x:Key="Icon" TargetType="Button" BasedOn="{StaticResource Ghost}">
             <Setter Property="FontFamily" Value="{StaticResource F.Icons}"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
             <Setter Property="Padding" Value="0"/>
         </Style>
 
         <!-- Segmented tabs : a track holding segments, the chosen one filled. -->
         <Style x:Key="SegmentTrack" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource B.Field}"/>
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="2"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
         </Style>
         <Style x:Key="Segment" TargetType="ToggleButton">
-            <Setter Property="Padding" Value="9,0"/>
-            <Setter Property="Height" Value="24"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{StaticResource B.Muted}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="B" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="B" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -614,20 +623,20 @@
             </Setter>
         </Style>
 
-        <!-- Headings. Three text sizes in all: 13 to read, 12 for controls and titles, 11 for small print. -->
+        <!-- Headings. Two text sizes: 14 to read and press, 12 for small print. -->
         <Style x:Key="Head" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <!-- Icons: one set (Windows' own), one size beside text, coloured by the text they sit in. -->
         <Style x:Key="Ico" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource F.Icons}"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="0,0,7,0"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
         </Style>
         <!-- A key on the keyboard, drawn beside what it does. -->
         <Style x:Key="Key" TargetType="Label">
@@ -640,15 +649,16 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Label">
-                        <Border CornerRadius="4" Background="{TemplateBinding Background}" Padding="5,1,5,2">
-                            <TextBlock Text="{TemplateBinding Content}" FontSize="10.5" Foreground="{TemplateBinding Foreground}"/>
+                        <Border CornerRadius="4" Height="20" MinWidth="20" Background="{TemplateBinding Background}" Padding="6,0">
+                            <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11" FontWeight="Medium" Foreground="{TemplateBinding Foreground}"/>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
         <Style x:Key="Small" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="18"/>
             <Setter Property="Foreground" Value="{StaticResource B.Muted}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>

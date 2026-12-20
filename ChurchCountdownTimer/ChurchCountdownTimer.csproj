@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <Resource Include="app-icon.png" />
+    <Resource Include="Fonts\*.ttf" />
+    <Resource Include="Fonts\OFL.txt" />
   </ItemGroup>
 
 </Project>

@@ -8,7 +8,7 @@ namespace ChurchCountdownTimer;
 /// The window on the projector / stage screen.
 /// - Placed on an exact screen in real pixels (not "maximise wherever the window happens to be").
 /// - Never takes keyboard focus, never shows in the taskbar or Alt+Tab, clicks pass straight through it.
-/// - Keeps itself above other "always on top" windows such as EasyWorship's live output,
+/// - Keeps itself above other "always on top" windows such as presentation software's live output,
 ///   re-checking 4 times a second and the instant another program comes to the front.
 /// </summary>
 public partial class OutputWindow : Window
