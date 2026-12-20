@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         QuickMessagePanel.Children.Clear();
         foreach (var msg in _s.QuickMessages)
         {
-            var b = new Button { Content = msg, Style = (Style)FindResource("Btn"), FontSize = 13 };
+            var b = new Button { Content = msg, Style = (Style)FindResource("Btn") };
             b.Click += (_, _) => { MessageInput.Text = msg; SetMessage(msg); };
             QuickMessagePanel.Children.Add(b);
         }
@@ -124,9 +124,9 @@ public partial class MainWindow : Window
         {
             var b = new Button
             {
-                Width = 34, Height = 34, Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Tag = hex, Focusable = false,
+                Width = 30, Height = 30, Margin = new Thickness(0, 0, 4, 4), Cursor = Cursors.Hand, Tag = hex, Focusable = false,
                 Background = new SolidColorBrush(DisplayView.ParseColor(hex, Colors.Black)),
-                BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), ToolTip = hex,
+                BorderBrush = B("LineStrong"), BorderThickness = new Thickness(1), ToolTip = hex,
             };
             b.Template = SwatchTemplate();
             b.Click += (_, _) => { pick(hex); ApplyLookAndPlacement(); };
@@ -136,12 +136,20 @@ public partial class MainWindow : Window
 
     private static ControlTemplate SwatchTemplate()
     {
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(17));
-        border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
-        border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
-        border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
+        System.Windows.Data.Binding Own(string path) => new(path) { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent };
+        var chip = new FrameworkElementFactory(typeof(Border));
+        chip.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        chip.SetValue(Border.BorderBrushProperty, B("LineStrong"));
+        chip.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        chip.SetBinding(Border.BackgroundProperty, Own("Background"));
+        // The ring stands clear of the colour, so it shows around white as well.
+        var ring = new FrameworkElementFactory(typeof(Border));
+        ring.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+        ring.SetValue(Border.PaddingProperty, new Thickness(2));
+        ring.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
+        ring.SetBinding(Border.BorderBrushProperty, Own("BorderBrush"));
+        ring.AppendChild(chip);
+        return new ControlTemplate(typeof(Button)) { VisualTree = ring };
     }
 
     private void MarkSelectedSwatches()
@@ -152,8 +160,7 @@ public partial class MainWindow : Window
 
     private static void MarkSwatch(Button b, bool selected)
     {
-        b.BorderBrush = selected ? B("Accent") : B("LineStrong");
-        b.BorderThickness = new Thickness(selected ? 4 : 1);
+        b.BorderBrush = selected ? B("Light") : Brushes.Transparent;
     }
 
     // ───────────────────────── screens ─────────────────────────
@@ -255,6 +262,8 @@ public partial class MainWindow : Window
 
     // ───────────────────────── the clock ─────────────────────────
 
+    private static readonly Brush KeyOnAmber = new SolidColorBrush(Color.FromArgb(0xB3, 0x14, 0x12, 0x0B));
+
     private void Tick()
     {
         if (_engine.Mode == TimerMode.Countdown && !_s.AllowOvertime && _engine.IsRunning && _engine.Remaining <= TimeSpan.Zero)
@@ -264,23 +273,32 @@ public partial class MainWindow : Window
         Preview.Render(st);
         if (_output.IsVisible) _output.View.Render(st);   // DisplayView skips frames where nothing changed
 
-        StartButton.Content = _engine.Mode == TimerMode.UntilTime
-                ? (_output.IsVisible ? "✓ ON THE PROJECTOR" : "▶ SHOW ON PROJECTOR")
-            : _engine.IsRunning ? "❚❚ PAUSE" : _engine.Elapsed > TimeSpan.Zero ? "▶ CONTINUE" : "▶ START";
-        StartButton.Background = B(_engine.IsRunning ? "Warn" : "Go");
-        ShowHideButton.Content = _output.IsVisible ? "Take the timer off the projector" : "Put on projector without starting";
+        const string Play = "\uE768", Pause = "\uE769", Tick = "\uE73E", Screen = "\uE7F4", Hide = "\uED1A";
+        (StartIcon.Text, StartText.Text) = _engine.Mode == TimerMode.UntilTime
+                ? (_output.IsVisible ? (Tick, "ON THE PROJECTOR") : (Screen, "SHOW ON PROJECTOR"))
+            : _engine.IsRunning ? (Pause, "PAUSE") : (Play, _engine.Elapsed > TimeSpan.Zero ? "CONTINUE" : "START");
+        // Amber while it is the thing to press next, calm once it is doing its job.
+        bool calm = _engine.IsRunning || _engine.Mode == TimerMode.UntilTime && _output.IsVisible;
+        StartButton.Background = B(calm ? "Raised" : "Go");
+        StartButton.Foreground = B(calm ? "Text" : "OnGo");
+        StartKey.Foreground = calm ? B("Muted") : KeyOnAmber;
+        ShowHideIcon.Text = _output.IsVisible ? Hide : Screen;
+        ShowHideText.Text = _output.IsVisible ? "Take the timer off the projector" : "Put on projector without starting";
+        ShowHideButton.Background = B(_output.IsVisible ? "LiveSoft" : "Raised");
+        ShowHideButton.Foreground = B(_output.IsVisible ? "LiveText" : "Text");
+        PreviewFrame.BorderBrush = B(_output.IsVisible ? "Stop" : "LineStrong");
         PreviewHiddenBanner.Visibility = _output.IsVisible ? Visibility.Collapsed : Visibility.Visible;
         RunningHint.Visibility = _engine.Elapsed > TimeSpan.Zero && _engine.Mode == TimerMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
 
         var d = CurrentDisplay;
         if (_output.IsVisible && d != null)
         {
-            OnAirBadge.Background = B("Stop");
-            OnAirText.Text = $"● On the projector ({d.WindowsName})";
+            OnAirBadge.Background = B("LiveSoft"); OnAirDot.Fill = B("Stop"); OnAirText.Foreground = B("LiveText");
+            OnAirText.Text = $"On the projector ({d.WindowsName})";
         }
         else
         {
-            OnAirBadge.Background = B("Field");
+            OnAirBadge.Background = Brushes.Transparent; OnAirDot.Fill = B("LineStrong"); OnAirText.Foreground = B("Muted");
             OnAirText.Text = _outputWanted && d == null ? "Projector disconnected" : "Not on the projector";
         }
 
@@ -550,7 +568,15 @@ public partial class MainWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        if (SettingsLayer.Visibility == Visibility.Visible) CloseSettings(); else SettingsLayer.Visibility = Visibility.Visible;
+        if (SettingsLayer.Visibility == Visibility.Visible) { CloseSettings(); return; }
+        SettingsLayer.Visibility = Visibility.Visible;
+        DisplayCombo.Focus();   // so Tab starts in the settings
+        if (App.TestMode || !SystemParameters.ClientAreaAnimation) return;
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var slide = new TranslateTransform();
+        SettingsPanel.RenderTransform = slide;
+        slide.BeginAnimation(TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+        SettingsLayer.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
     }
     private void Scrim_Click(object sender, MouseButtonEventArgs e) => CloseSettings();
     private void CloseSettings()

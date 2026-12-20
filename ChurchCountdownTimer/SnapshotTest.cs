@@ -25,10 +25,10 @@ public partial class MainWindow
         await Task.Delay(300);
         Click(PresetPanel.Children.OfType<Button>().First(b => (string)b.Content == "10 min"));
         Is("10 min button", _engine.Duration, TimeSpan.FromMinutes(10));
-        await Shot(1240, 800, "idle.png");
+        await Shot(1160, 720, "idle.png");
         Click(StartButton); await Task.Delay(150);
         Is("START runs the timer", _engine.IsRunning, true);
-        Is("START button now pauses", StartButton.Content, "❚❚ PAUSE");
+        Is("START button now pauses", StartText.Text, "PAUSE");
         var before = _engine.Remaining; _engine.Adjust(TimeSpan.FromMinutes(5));
         Is("+5 min", Math.Round((_engine.Remaining - before).TotalMinutes), 5.0);
         MessageInput.Text = "Please wrap up"; SetMessage(MessageInput.Text);
@@ -44,7 +44,7 @@ public partial class MainWindow
         ModeUp.IsChecked = true; Is("count up mode", _engine.Mode, TimerMode.CountUp);
         Click(SettingsButton); Is("gear opens settings", SettingsLayer.Visibility, Visibility.Visible);
         OverlayRadio.IsChecked = true;
-        await Shot(1240, 800, "settings.png");
+        await Shot(1160, 720, "settings.png");
         SettingsScroll.ScrollToEnd();
         await Shot(1093, 574, "settings-small-end.png");
         CloseSettings(); Is("settings close", SettingsLayer.Visibility, Visibility.Collapsed);

@@ -73,7 +73,11 @@ public partial class App : Application
         try
         {
             int on = 1;
-            DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(w).Handle, 20, ref on, sizeof(int));
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+            DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));
+            int back = 0x0B1214, text = 0x8F9496;   // 0xBBGGRR: the window colour, so bar and window read as one piece (Windows 11)
+            DwmSetWindowAttribute(hwnd, 35, ref back, sizeof(int));
+            DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));
         }
         catch { }
     }
