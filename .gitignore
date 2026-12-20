@@ -38,3 +38,4 @@ ChurchCountdownTimer.Installer/ChurchCountdownTimer.exe
 
 # Self-contained deployment files (too large for git)
 ChurchCountdownTimer.Installer/app/
+dist/

@@ -25,6 +25,6 @@
 - [x] Ensure Documentation is Complete
 	<!-- README.md and copilot-instructions.md are complete and up to date -->
 
-Project: Church/Event Countdown Timer - Electron Desktop Application
-Purpose: Fullscreen countdown timer for speakers, preachers, and event organizers
-Features: Timer input, fullscreen display, color customization, responsive design
+Project: Church/Event Countdown Timer - WPF (.NET 8) desktop app for Windows
+Purpose: Operator control window plus a separate always-on-top output window on the projector / stage screen
+Features: per-screen output, overlay mode, global hotkeys, speaker messages, phone remote, self-installing single exe (see README.md)

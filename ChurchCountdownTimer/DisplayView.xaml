@@ -1,0 +1,47 @@
+<UserControl x:Class="ChurchCountdownTimer.DisplayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False" IsHitTestVisible="False">
+    <!-- What the congregation / speaker sees. Drawn on a fixed 1920x1080 canvas and scaled
+         to whatever screen it lands on, so it looks identical on a projector, TV or the preview. -->
+    <Border x:Name="Outer" Background="Black">
+        <Viewbox Stretch="Uniform">
+            <Grid Width="1920" Height="1080">
+                <Border x:Name="Panel" Background="Black">
+                    <Grid Margin="70,40,70,50">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock x:Name="LabelText" Grid.Row="0" FontSize="100" FontWeight="SemiBold"
+                                   FontFamily="Segoe UI" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Foreground="White" Opacity="0.85" Visibility="Collapsed"/>
+
+                        <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="Both">
+                            <TextBlock x:Name="TimeText" Text="05:00" FontFamily="Segoe UI" FontWeight="Bold"
+                                       FontSize="400" Foreground="White"/>
+                        </Viewbox>
+
+                        <Border x:Name="MessageBand" Grid.Row="2" CornerRadius="24" Background="#E6FFC107"
+                                Padding="40,16" Margin="0,10,0,0" HorizontalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="MessageText" FontSize="110" FontWeight="Bold" FontFamily="Segoe UI"
+                                       Foreground="Black" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </Border>
+
+                        <Grid x:Name="ProgressHost" Grid.Row="3" Height="30" Margin="0,34,0,0">
+                            <Border Background="#33FFFFFF" CornerRadius="15"/>
+                            <Border x:Name="ProgressFill" Background="White" CornerRadius="15" HorizontalAlignment="Left" Width="0"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <TextBlock x:Name="ClockText" FontSize="64" FontFamily="Segoe UI" FontWeight="SemiBold"
+                           Foreground="White" Opacity="0.7" HorizontalAlignment="Right" VerticalAlignment="Top"
+                           Margin="0,24,48,0" Visibility="Collapsed"/>
+            </Grid>
+        </Viewbox>
+    </Border>
+</UserControl>

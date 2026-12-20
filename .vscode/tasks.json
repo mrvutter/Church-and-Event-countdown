@@ -4,10 +4,15 @@
 		{
 			"label": "Run Church Timer",
 			"type": "shell",
-			"command": "npm start",
-			"isBackground": false,
-			"problemMatcher": [],
+			"command": "dotnet run --project ChurchCountdownTimer -- --portable",
+			"problemMatcher": "$msCompile",
 			"group": "build"
+		},
+		{
+			"label": "Build installer exe",
+			"type": "shell",
+			"command": ".\\BuildAndDeploy.bat",
+			"problemMatcher": []
 		}
 	]
 }

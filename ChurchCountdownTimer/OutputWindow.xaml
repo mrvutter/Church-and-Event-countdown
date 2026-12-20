@@ -1,0 +1,11 @@
+<Window x:Class="ChurchCountdownTimer.OutputWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ChurchCountdownTimer"
+        Title="Countdown Timer Output"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+        Topmost="True" Focusable="False" Cursor="None"
+        Left="0" Top="0" Width="640" Height="360">
+    <local:DisplayView x:Name="View"/>
+</Window>

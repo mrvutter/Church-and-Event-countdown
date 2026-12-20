@@ -1,397 +1,618 @@
-using System;
+using System.Globalization;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
-namespace ChurchCountdownTimer
+namespace ChurchCountdownTimer;
+
+/// <summary>
+/// The operator's control panel. It stays on the operator's own screen while the
+/// separate <see cref="OutputWindow"/> shows the timer on the projector / stage screen.
+/// </summary>
+public partial class MainWindow : Window
 {
-    public partial class MainWindow : Window
+    private readonly Settings _s = Settings.Load();
+    private readonly TimerEngine _engine = new();
+    private readonly OutputWindow _output = new();
+    private readonly DispatcherTimer _ui = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
+    private List<DisplayInfo> _displays = new();
+    private bool _loading = true;
+    private bool _outputWanted;      // the operator asked for the timer to be on screen
+    private string _message = "";
+    private DateTime _messageAt;
+    private RemoteServer? _remote;
+    private volatile string _stateJson = "{}";
+
+    private static readonly string[] TextColors = { "#FFFFFF", "#FFEB3B", "#4CAF50", "#03A9F4", "#FF9800", "#E91E63", "#000000" };
+    private static readonly string[] BackColors = { "#000000", "#0D1B3E", "#0B3D2E", "#3E0B0B", "#2E1A47", "#333333", "#FFFFFF" };
+
+    private enum Hk { Toggle = 1, Plus1, Minus1, Plus5, Reset, ShowHide, ClearMsg }
+
+    public MainWindow()
     {
-        private DispatcherTimer? timer;
-        private int totalSeconds;
-        private bool isRunning = false;
-        private SolidColorBrush timerColor = new SolidColorBrush(Colors.White);
-        private SolidColorBrush backgroundColor = new SolidColorBrush(Colors.Black);
-        private DispatcherTimer? fadeTimer;
+        InitializeComponent();
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width - 20);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);
 
-        public MainWindow()
+        BuildPresets();
+        BuildQuickMessages();
+        BuildSwatches(TextSwatches, TextColors, c => _s.TextColor = c);
+        BuildSwatches(BackSwatches, BackColors, c => _s.BackgroundColor = c);
+        LoadIntoUi();
+        RefreshDisplays();
+        _loading = false;
+
+        ApplyMode();
+        ApplyLookAndPlacement();
+
+        _ui.Tick += (_, _) => Tick();
+        _ui.Start();
+
+        SourceInitialized += (_, _) =>
         {
-            InitializeComponent();
-            InitializeTimer();
-            
-            // Initialize totalSeconds to match the default 5-minute display
-            totalSeconds = 300; // 5 minutes = 300 seconds
-        }
+            var hwnd = new WindowInteropHelper(this).Handle;
+            HwndSource.FromHwnd(hwnd)!.AddHook(WndProc);
+            RegisterHotkeys(hwnd);
+        };
+        PreviewKeyDown += OnPreviewKeyDown;
+        Closing += (_, _) => Shutdown();
+        if (_s.RemoteEnabled) StartRemote();
+    }
 
-        private void InitializeTimer()
+    // ───────────────────────── setup ─────────────────────────
+
+    private void LoadIntoUi()
+    {
+        var d = TimeSpan.FromSeconds(_s.DurationSeconds);
+        MinutesInput.Text = ((int)d.TotalMinutes).ToString();
+        SecondsInput.Text = d.Seconds.ToString();
+        UntilInput.Text = _s.UntilTime;
+        LabelInput.Text = _s.Label;
+        (_s.Mode == 1 ? ModeUntil : _s.Mode == 2 ? ModeUp : ModeCountdown).IsChecked = true;
+
+        (_s.Overlay ? OverlayRadio : FullscreenRadio).IsChecked = true;
+        foreach (ComboBoxItem item in PositionCombo.Items)
+            if ((string)item.Tag == _s.OverlayPosition) PositionCombo.SelectedItem = item;
+        if (PositionCombo.SelectedIndex < 0) PositionCombo.SelectedIndex = 5;
+        ScaleSlider.Value = _s.OverlayScale;
+        OpacitySlider.Value = _s.OverlayOpacity;
+        KeepOnTopCheck.IsChecked = _s.KeepOnTop;
+
+        WarnInput.Text = (_s.WarnSeconds / 60.0).ToString("0.##", CultureInfo.InvariantCulture);
+        DangerInput.Text = _s.DangerSeconds.ToString();
+        OvertimeCheck.IsChecked = _s.AllowOvertime;
+        FlashCheck.IsChecked = _s.FlashOvertime;
+        ProgressCheck.IsChecked = _s.ShowProgressBar;
+        ClockCheck.IsChecked = _s.ShowClock;
+        RemoteCheck.IsChecked = _s.RemoteEnabled;
+
+        _engine.SetDuration(d);
+    }
+
+    private void BuildPresets()
+    {
+        PresetPanel.Children.Clear();
+        foreach (var part in _s.Presets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            timer = new DispatcherTimer();
-            timer.Interval = TimeSpan.FromSeconds(1);
-            timer.Tick += Timer_Tick;
-        }
-
-        private void TimeInput_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            var textBox = sender as TextBox;
-            if (textBox != null && string.IsNullOrWhiteSpace(textBox.Text))
-            {
-                textBox.Text = "0";
-                textBox.SelectionStart = textBox.Text.Length;
-            }
-            UpdateTimerDisplay();
-        }
-
-        private void UpdateTimerDisplay()
-        {
-            UpdateTimerDisplay(false);
-        }
-
-        private void UpdateTimerDisplay(bool updateInputFields)
-        {
-            if (HoursInput == null || MinutesInput == null || SecondsInput == null ||
-                TimerDisplay == null || StartTimerButton == null)
-                return;
-
-            try
-            {
-                string hoursText = string.IsNullOrWhiteSpace(HoursInput.Text) ? "0" : HoursInput.Text.Trim();
-                string minutesText = string.IsNullOrWhiteSpace(MinutesInput.Text) ? "0" : MinutesInput.Text.Trim();
-                string secondsText = string.IsNullOrWhiteSpace(SecondsInput.Text) ? "0" : SecondsInput.Text.Trim();
-
-                if (int.TryParse(hoursText, out int hours) && 
-                    int.TryParse(minutesText, out int minutes) && 
-                    int.TryParse(secondsText, out int seconds))
-                {
-                    totalSeconds = (hours * 3600) + (minutes * 60) + seconds;
-                    
-                    if (updateInputFields)
-                    {
-                        hours = totalSeconds / 3600;
-                        minutes = (totalSeconds % 3600) / 60;
-                        seconds = totalSeconds % 60;
-
-                        HoursInput.Text = hours.ToString();
-                        MinutesInput.Text = minutes.ToString();
-                        SecondsInput.Text = seconds.ToString();
-                    }
-
-                    // Show MM:SS format when no hours, HH:MM:SS when hours exist
-                    if (hours > 0)
-                    {
-                        TimerDisplay.Text = string.Format("{0:D2}:{1:D2}:{2:D2}", hours, minutes, seconds);
-                    }
-                    else
-                    {
-                        TimerDisplay.Text = string.Format("{0:D2}:{1:D2}", minutes, seconds);
-                    }
-                    
-                    TimerDisplay.Foreground = new SolidColorBrush(Colors.Black);
-                    StartTimerButton.IsEnabled = totalSeconds > 0;
-                }
-                else
-                {
-                    TimerDisplay.Text = "00:00";
-                    StartTimerButton.IsEnabled = false;
-                }
-            }
-            catch
-            {
-                TimerDisplay.Text = "00:00";
-                StartTimerButton.IsEnabled = false;
-            }
-        }
-
-        private void Preset5_Click(object sender, RoutedEventArgs e)
-        {
-            SetTimeFromSeconds(300); // 5 minutes
-        }
-
-        private void Preset10_Click(object sender, RoutedEventArgs e)
-        {
-            SetTimeFromSeconds(600); // 10 minutes
-        }
-
-        private void Preset15_Click(object sender, RoutedEventArgs e)
-        {
-            SetTimeFromSeconds(900); // 15 minutes
-        }
-
-        private void Preset30_Click(object sender, RoutedEventArgs e)
-        {
-            SetTimeFromSeconds(1800); // 30 minutes
-        }
-
-        private void SetTimeFromSeconds(int seconds)
-        {
-            totalSeconds = seconds;
-            int hours = seconds / 3600;
-            int minutes = (seconds % 3600) / 60;
-            int secs = seconds % 60;
-
-            if (HoursInput != null) HoursInput.Text = hours.ToString();
-            if (MinutesInput != null) MinutesInput.Text = minutes.ToString();
-            if (SecondsInput != null) SecondsInput.Text = secs.ToString();
-
-            UpdateTimerDisplay();
-        }
-
-        private void TimerColorButton_Click(object sender, RoutedEventArgs e)
-        {
-            // Cycle through preset colors
-            var colors = new Color[] { Colors.White, Colors.Yellow, Colors.Green, Colors.Blue, Colors.Orange };
-            var currentColor = timerColor.Color;
-            int currentIndex = Array.IndexOf(colors, currentColor);
-            int nextIndex = (currentIndex + 1) % colors.Length;
-            
-            timerColor = new SolidColorBrush(colors[nextIndex]);
-        }
-
-        private void BackgroundColorButton_Click(object sender, RoutedEventArgs e)
-        {
-            // Cycle through preset colors
-            var colors = new Color[] { Colors.Black, Colors.DarkBlue, Colors.DarkGreen, Colors.DarkRed, Colors.Purple };
-            var currentColor = backgroundColor.Color;
-            int currentIndex = Array.IndexOf(colors, currentColor);
-            int nextIndex = (currentIndex + 1) % colors.Length;
-            
-            backgroundColor = new SolidColorBrush(colors[nextIndex]);
-        }
-
-        private void StartTimer_Click(object sender, RoutedEventArgs e)
-        {
-            if (totalSeconds <= 0) return;
-
-            isRunning = true;
-            timer?.Start();
-
-            // Enable true fullscreen - hide taskbar and window chrome
-            this.WindowState = WindowState.Maximized;
-            this.WindowStyle = WindowStyle.None;
-            this.Topmost = true;
-            this.ResizeMode = ResizeMode.NoResize;
-
-            // Switch to fullscreen timer
-            if (SetupScreen != null) SetupScreen.Visibility = Visibility.Collapsed;
-            if (TimerScreen != null) TimerScreen.Visibility = Visibility.Visible;
-            
-            // Apply selected colors
-            var timerTextBrush = this.FindResource("TimerTextBrush") as SolidColorBrush;
-            var timerBackgroundBrush = this.FindResource("TimerBackgroundBrush") as SolidColorBrush;
-            
-            if (timerTextBrush != null)
-                timerTextBrush.Color = timerColor.Color;
-            if (timerBackgroundBrush != null)
-                timerBackgroundBrush.Color = backgroundColor.Color;
-
-            UpdateTimerDisplayRunning();
-
-
-            
-
-
-            // Show controls initially and start fade timer
-
-
-            ShowControlsTemporarily();
-
-
-            }
-
-        private void TimerScreen_MouseMove(object sender, MouseEventArgs e)
-        {
-            ShowControlsTemporarily();
-        }
-
-        private void ShowControlsTemporarily()
-        {
-            if (TimerControls != null)
-            {
-                // Fade in the controls smoothly
-                var fadeInStoryboard = this.FindResource("FadeInAnimation") as Storyboard;
-                if (fadeInStoryboard != null)
-                {
-                    Storyboard.SetTarget(fadeInStoryboard, TimerControls);
-                    fadeInStoryboard.Begin();
-                }
-
-                fadeTimer?.Stop();
-                fadeTimer = new DispatcherTimer();
-                fadeTimer.Interval = TimeSpan.FromSeconds(2); // Fade out after 2 seconds
-                fadeTimer.Tick += (s, e) =>
-                {
-                    if (TimerControls != null)
-                    {
-                        // Fade out the controls smoothly
-                        var fadeOutStoryboard = this.FindResource("FadeOutAnimation") as Storyboard;
-                        if (fadeOutStoryboard != null)
-                        {
-                            Storyboard.SetTarget(fadeOutStoryboard, TimerControls);
-                            fadeOutStoryboard.Begin();
-                        }
-                    }
-                    fadeTimer?.Stop();
-                };
-                fadeTimer.Start();
-            }
-        }
-
-        private void Timer_Tick(object sender, EventArgs e)
-        {
-            if (totalSeconds > 0)
-            {
-                totalSeconds--;
-                UpdateTimerDisplayRunning();
-
-                if (totalSeconds == 0)
-                {
-                    TimerFinished();
-                }
-            }
-        }
-
-        private void UpdateTimerDisplayRunning()
-        {
-            int hours = totalSeconds / 3600;
-            int minutes = (totalSeconds % 3600) / 60;
-            int seconds = totalSeconds % 60;
-
-            // Show MM:SS format when no hours, HH:MM:SS when hours exist
-            string timeText;
-            if (hours > 0)
-            {
-                timeText = string.Format("{0:D2}:{1:D2}:{2:D2}", hours, minutes, seconds);
-            }
-            else
-            {
-                timeText = string.Format("{0:D2}:{1:D2}", minutes, seconds);
-            }
-
-            // Update both displays
-            if (TimerDisplay != null)
-                TimerDisplay.Text = timeText;
-            if (FullscreenTimerDisplay != null)
-                FullscreenTimerDisplay.Text = timeText;
-
-            // Change color when time is running low (less than 1 minute)
-            var timerTextBrush = this.FindResource("TimerTextBrush") as SolidColorBrush;
-            if (totalSeconds <= 60 && FullscreenTimerDisplay != null && timerTextBrush != null)
-            {
-                timerTextBrush.Color = Colors.Red;
-            }
-            else if (timerTextBrush != null)
-            {
-                timerTextBrush.Color = timerColor.Color;
-            }
-        }
-
-        private void TimerFinished()
-        {
-            timer?.Stop();
-            isRunning = false;
-            
-            // Keep showing 00:00 instead of TIME'S UP!
-            UpdateTimerDisplayRunning();
-            
-            var timerTextBrush = this.FindResource("TimerTextBrush") as SolidColorBrush;
-            if (timerTextBrush != null)
-                timerTextBrush.Color = Colors.Red;
-        }
-
-        private void ReturnButton_Click(object sender, RoutedEventArgs e)
-        {
-            ReturnToSetup();
-        }
-
-        private void AddTime_Click(object sender, RoutedEventArgs e)
-        {
-            totalSeconds += 300; // Add 5 minutes
-            
-            // If timer was at 0, restart it
-            if (!isRunning && totalSeconds > 0)
-            {
-                isRunning = true;
-                timer?.Start();
-            }
-            
-            UpdateTimerDisplayRunning();
-            ShowControlsTemporarily();
-        }
-
-        private void ReturnToSetup()
-        {
-            // Stop and reset timer completely
-            timer?.Stop();
-            isRunning = false;
-            totalSeconds = 0;
-
-            // Restore window from fullscreen
-            this.WindowStyle = WindowStyle.SingleBorderWindow;
-            this.WindowState = WindowState.Normal;
-            this.Topmost = false;
-            this.ResizeMode = ResizeMode.CanResize;
-
-            // Switch back to setup screen
-            if (TimerScreen != null) TimerScreen.Visibility = Visibility.Collapsed;
-            if (SetupScreen != null) SetupScreen.Visibility = Visibility.Visible;
-
-            // Reset input fields
-            if (HoursInput != null) HoursInput.Text = "0";
-            if (MinutesInput != null) MinutesInput.Text = "5";
-            if (SecondsInput != null) SecondsInput.Text = "0";
-            
-            UpdateTimerDisplay();
-
-            // Reset colors
-            var timerTextBrush = this.FindResource("TimerTextBrush") as SolidColorBrush;
-            if (timerTextBrush != null)
-                timerTextBrush.Color = timerColor.Color;
-        }
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            
-            if (e.Key == Key.Space)
-            {
-                if (TimerScreen?.Visibility == Visibility.Visible)
-                {
-                    if (isRunning)
-                    {
-                        timer?.Stop();
-                        isRunning = false;
-                    }
-                    else if (totalSeconds > 0)
-                    {
-                        timer?.Start();
-                        isRunning = true;
-                    }
-                    ShowControlsTemporarily();
-                }
-                else if (totalSeconds > 0)
-                {
-                    StartTimer_Click(this, new RoutedEventArgs());
-                }
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Escape)
-            {
-                ReturnToSetup();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.A && TimerScreen?.Visibility == Visibility.Visible)
-            {
-                AddTime_Click(this, new RoutedEventArgs());
-                e.Handled = true;
-            }
+            if (!int.TryParse(part, out var min) || min <= 0) continue;
+            var b = new Button { Content = $"{min} min", Style = (Style)FindResource("Btn"), Padding = new Thickness(12, 6, 12, 6) };
+            b.Click += (_, _) => SetDurationFromPreset(TimeSpan.FromMinutes(min));
+            PresetPanel.Children.Add(b);
         }
     }
+
+    private void BuildQuickMessages()
+    {
+        QuickMessagePanel.Children.Clear();
+        foreach (var msg in _s.QuickMessages)
+        {
+            var b = new Button { Content = msg, Style = (Style)FindResource("Btn"), Padding = new Thickness(10, 5, 10, 5), FontSize = 13 };
+            b.Click += (_, _) => { MessageInput.Text = msg; SetMessage(msg); };
+            QuickMessagePanel.Children.Add(b);
+        }
+    }
+
+    private void BuildSwatches(WrapPanel panel, string[] colors, Action<string> pick)
+    {
+        foreach (var hex in colors)
+        {
+            var b = new Button
+            {
+                Width = 34, Height = 34, Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Tag = hex, Focusable = false,
+                Background = new SolidColorBrush(DisplayView.ParseColor(hex, Colors.Black)),
+                BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), ToolTip = hex,
+            };
+            b.Template = SwatchTemplate();
+            b.Click += (_, _) => { pick(hex); ApplyLookAndPlacement(); };
+            panel.Children.Add(b);
+        }
+    }
+
+    private static ControlTemplate SwatchTemplate()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(17));
+        border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        return new ControlTemplate(typeof(Button)) { VisualTree = border };
+    }
+
+    private void MarkSelectedSwatches()
+    {
+        foreach (Button b in TextSwatches.Children) MarkSwatch(b, (string)b.Tag == _s.TextColor);
+        foreach (Button b in BackSwatches.Children) MarkSwatch(b, (string)b.Tag == _s.BackgroundColor);
+    }
+
+    private static void MarkSwatch(Button b, bool selected)
+    {
+        b.BorderBrush = selected ? new SolidColorBrush(Color.FromRgb(0x2F, 0x7C, 0xF6)) : Brushes.Gray;
+        b.BorderThickness = new Thickness(selected ? 4 : 1);
+    }
+
+    // ───────────────────────── screens ─────────────────────────
+
+    private void RefreshDisplays(bool afterDisplayChange = false)
+    {
+        var wasLoading = _loading;
+        _loading = true;
+        _displays = DisplayInfo.GetAll();
+        DisplayCombo.ItemsSource = _displays;
+
+        // Remembered screen first. At start-up, fall back to the first screen that is NOT the operator's
+        // main screen. After a cable is pulled, pick nothing: never move the timer onto the operator's screen.
+        var pick = _displays.FirstOrDefault(d => d.DeviceName == _s.OutputDevice);
+        if (pick == null && (!afterDisplayChange || _s.OutputDevice == null))
+            pick = _displays.FirstOrDefault(d => !d.IsPrimary) ?? (afterDisplayChange ? null : _displays.FirstOrDefault());
+        DisplayCombo.SelectedItem = pick;
+        _loading = wasLoading;
+    }
+
+    private DisplayInfo? CurrentDisplay => DisplayCombo.SelectedItem as DisplayInfo;
+
+    private Native.RECT OutputRect(DisplayInfo d)
+    {
+        var b = d.Bounds;
+        if (!_s.Overlay) return b;
+        int w = Math.Max(160, b.Width * _s.OverlayScale / 100);
+        int h = w * 9 / 16;
+        int m = b.Width / 60;
+        int x = _s.OverlayPosition.EndsWith("Left") ? b.Left + m
+              : _s.OverlayPosition.EndsWith("Right") ? b.Right - w - m
+              : b.Left + (b.Width - w) / 2;
+        int y = _s.OverlayPosition.StartsWith("Top") ? b.Top + m : b.Bottom - h - m;
+        return new Native.RECT(x, y, x + w, y + h);
+    }
+
+    private void ApplyLookAndPlacement()
+    {
+        if (_loading) return;
+        ReadLookFromUi();
+        _output.View.ApplyLook(_s, _s.Overlay);
+        Preview.ApplyLook(_s, _s.Overlay);
+        _output.KeepOnTop = _s.KeepOnTop;
+        OverlayOptions.Visibility = _s.Overlay ? Visibility.Visible : Visibility.Collapsed;
+        MarkSelectedSwatches();
+
+        var d = CurrentDisplay;
+        if (d != null)
+        {
+            _output.SetTarget(OutputRect(d));
+            if (_outputWanted && !_output.IsVisible)
+            {
+                _output.View.ForceNextRender();
+                _output.ShowOutput();
+            }
+        }
+        _s.Save();
+    }
+
+    private void ReadLookFromUi()
+    {
+        _s.Label = LabelInput.Text;
+        _s.Overlay = OverlayRadio.IsChecked == true;
+        _s.OverlayPosition = (PositionCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "BottomRight";
+        _s.OverlayScale = (int)ScaleSlider.Value;
+        _s.OverlayOpacity = (int)OpacitySlider.Value;
+        _s.KeepOnTop = KeepOnTopCheck.IsChecked == true;
+        if (double.TryParse(WarnInput.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var warnMin) && warnMin >= 0)
+            _s.WarnSeconds = (int)(warnMin * 60);
+        if (int.TryParse(DangerInput.Text, out var dangerSec) && dangerSec >= 0) _s.DangerSeconds = dangerSec;
+        _s.AllowOvertime = OvertimeCheck.IsChecked == true;
+        _s.FlashOvertime = FlashCheck.IsChecked == true;
+        _s.ShowProgressBar = ProgressCheck.IsChecked == true;
+        _s.ShowClock = ClockCheck.IsChecked == true;
+        if (CurrentDisplay != null) _s.OutputDevice = CurrentDisplay.DeviceName;
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Native.WM_HOTKEY)
+        {
+            OnHotkey((Hk)wParam.ToInt32());
+            handled = true;
+        }
+        else if (msg == Native.WM_DISPLAYCHANGE)
+        {
+            // A projector was plugged in, unplugged or changed resolution. Re-measure after Windows settles.
+            Dispatcher.BeginInvoke(() =>
+            {
+                RefreshDisplays(afterDisplayChange: true);
+                // Projector gone: take the timer down rather than dropping it onto the operator's screen.
+                // When it comes back, ApplyLookAndPlacement puts the timer back on it.
+                if (CurrentDisplay == null) _output.HideOutput();
+                ApplyLookAndPlacement();
+            }, DispatcherPriority.Background);
+        }
+        return IntPtr.Zero;
+    }
+
+    // ───────────────────────── the clock ─────────────────────────
+
+    private void Tick()
+    {
+        if (_engine.Mode == TimerMode.Countdown && !_s.AllowOvertime && _engine.IsRunning && _engine.Remaining <= TimeSpan.Zero)
+            _engine.StopAtZero();
+
+        var st = BuildState();
+        Preview.Render(st);
+        if (_output.IsVisible) _output.View.Render(st);   // DisplayView skips frames where nothing changed
+
+        StartButton.Content = _engine.Mode == TimerMode.UntilTime
+                ? (_output.IsVisible ? "✓ ON THE PROJECTOR" : "▶ SHOW ON PROJECTOR")
+            : _engine.IsRunning ? "❚❚ PAUSE" : _engine.Elapsed > TimeSpan.Zero ? "▶ CONTINUE" : "▶ START";
+        StartButton.Background = new SolidColorBrush(_engine.IsRunning ? Color.FromRgb(0xB2, 0x6A, 0x00) : Color.FromRgb(0x1E, 0x8E, 0x3E));
+        ShowHideButton.Content = _output.IsVisible ? "Take the timer off the projector" : "Put on projector without starting";
+        PreviewHiddenBanner.Visibility = _output.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+        RunningHint.Visibility = _engine.Elapsed > TimeSpan.Zero && _engine.Mode == TimerMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
+
+        var d = CurrentDisplay;
+        if (_output.IsVisible && d != null)
+        {
+            OnAirBadge.Background = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
+            OnAirText.Text = $"● ON THE PROJECTOR ({d.WindowsName})";
+        }
+        else
+        {
+            OnAirBadge.Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B));
+            OnAirText.Text = _outputWanted && d == null ? "PROJECTOR DISCONNECTED" : "NOT ON THE PROJECTOR";
+        }
+
+        StatusText.Text = StatusLine(d);
+        Native.SetThreadExecutionState(_output.IsVisible
+            ? Native.ES_CONTINUOUS | Native.ES_DISPLAY_REQUIRED | Native.ES_SYSTEM_REQUIRED
+            : Native.ES_CONTINUOUS);
+
+        _stateJson = JsonSerializer.Serialize(new
+        {
+            time = st.Time,
+            color = $"#{st.TimeColor.R:X2}{st.TimeColor.G:X2}{st.TimeColor.B:X2}",
+            running = _engine.IsRunning || _engine.Mode == TimerMode.UntilTime,
+            visible = _output.IsVisible,
+            message = _message,
+        });
+    }
+
+    private string StatusLine(DisplayInfo? d)
+    {
+        if (d == null) return "No projector found. Connect it and it is picked up automatically.";
+        if (_displays.Count == 1)
+            return "Only one screen is connected, so the timer will cover this window. Connect the projector, or press Ctrl+Shift+F10 to take the timer off.";
+        if (d.IsPrimary)
+            return $"Careful: the timer is set to go on {d.WindowsName}, which is this main screen. Choose the projector under More settings.";
+        return $"The timer goes on {d.WindowsName} ({d.Bounds.Width}×{d.Bounds.Height}), in front of EasyWorship."
+               + (_s.KeepOnTop ? "" : " (Keep-in-front is off, so EasyWorship can cover it.)");
+    }
+
+    private DisplayState BuildState()
+    {
+        var rem = _engine.Remaining;
+        var mode = _engine.Mode;
+        if (!_s.AllowOvertime && mode != TimerMode.CountUp && rem < TimeSpan.Zero) rem = TimeSpan.Zero;
+        var text = TimerEngine.Format(rem, mode);
+
+        var color = DisplayView.ParseColor(_s.TextColor, Colors.White);
+        bool over = mode != TimerMode.CountUp && rem <= TimeSpan.Zero;
+        if (mode != TimerMode.CountUp)
+        {
+            if (over || rem.TotalSeconds <= _s.DangerSeconds) color = DisplayView.ParseColor(_s.DangerColor, Colors.Red);
+            else if (rem.TotalSeconds <= _s.WarnSeconds) color = DisplayView.ParseColor(_s.WarningColor, Colors.Gold);
+        }
+
+        bool blinkPhase = DateTime.Now.Millisecond >= 500;
+        bool dim = over && rem.TotalSeconds <= -1 && _s.FlashOvertime && blinkPhase;
+        bool msgDim = FlashMessageCheck.IsChecked == true && _message.Length > 0
+                      && (DateTime.Now - _messageAt).TotalSeconds < 5 && blinkPhase;
+
+        return new DisplayState(text, color, dim, _s.Label, _message, msgDim, _engine.Progress,
+            _s.ShowClock ? DateTime.Now.ToString("t") : "");
+    }
+
+    // ───────────────────────── actions ─────────────────────────
+
+    private void ShowOutput()
+    {
+        _outputWanted = true;
+        if (CurrentDisplay == null) return;
+        _output.SetTarget(OutputRect(CurrentDisplay));
+        _output.View.Render(BuildState());
+        _output.ShowOutput();
+    }
+
+    private void HideOutput()
+    {
+        _outputWanted = false;
+        _output.HideOutput();
+    }
+
+    private void ToggleStart()
+    {
+        if (_engine.Mode == TimerMode.UntilTime) { ShowOutput(); return; }
+        if (!_engine.IsRunning && !_output.IsVisible) ShowOutput();
+        if (!_engine.IsRunning && _engine.Mode == TimerMode.Countdown && _engine.StoppedAtZero)
+        {
+            _engine.SetDuration(InputDuration() ?? _engine.Duration);
+        }
+        _engine.Toggle();
+    }
+
+    private void ResetTimer()
+    {
+        if (_engine.Mode == TimerMode.Countdown) _engine.SetDuration(InputDuration() ?? _engine.Duration);
+        _engine.Reset();
+    }
+
+    private void SetMessage(string msg)
+    {
+        _message = msg.Trim();
+        _messageAt = DateTime.Now;
+    }
+
+    private void OnHotkey(Hk k)
+    {
+        switch (k)
+        {
+            case Hk.Toggle: ToggleStart(); break;
+            case Hk.Plus1: _engine.Adjust(TimeSpan.FromMinutes(1)); break;
+            case Hk.Minus1: _engine.Adjust(TimeSpan.FromMinutes(-1)); break;
+            case Hk.Plus5: _engine.Adjust(TimeSpan.FromMinutes(5)); break;
+            case Hk.Reset: ResetTimer(); break;
+            case Hk.ShowHide: if (_output.IsVisible) HideOutput(); else ShowOutput(); break;
+            case Hk.ClearMsg: SetMessage(""); break;
+        }
+    }
+
+    private void RegisterHotkeys(IntPtr hwnd)
+    {
+        // Many PCs already have Ctrl+Alt shortcuts taken (graphics drivers, EasyWorship, keyboard tools),
+        // so each action tries a neat F-key row first, then fallbacks, and the panel lists what really works.
+        const uint cs = Native.MOD_CONTROL | Native.MOD_SHIFT, ca = Native.MOD_CONTROL | Native.MOD_ALT;
+        var actions = new (Hk id, string what, (uint mods, uint vk, string name)[] keys)[]
+        {
+            (Hk.Reset,    "reset",            new[] { (cs, 0x74u, "Ctrl+Shift+F5"),  (ca, 0x52u, "Ctrl+Alt+R") }),
+            (Hk.Minus1,   "−1 min",           new[] { (cs, 0x75u, "Ctrl+Shift+F6"),  (ca, 0x22u, "Ctrl+Alt+PgDn") }),
+            (Hk.Plus1,    "+1 min",           new[] { (cs, 0x76u, "Ctrl+Shift+F7"),  (ca, 0x21u, "Ctrl+Alt+PgUp") }),
+            (Hk.Plus5,    "+5 min",           new[] { (cs, 0x77u, "Ctrl+Shift+F8"),  (ca, 0x24u, "Ctrl+Alt+Home") }),
+            (Hk.Toggle,   "start/pause",      new[] { (cs, 0x78u, "Ctrl+Shift+F9"),  (ca, 0x20u, "Ctrl+Alt+Space"), (ca, 0x13u, "Ctrl+Alt+Pause") }),
+            (Hk.ShowHide, "show/hide timer",  new[] { (cs, 0x79u, "Ctrl+Shift+F10"), (ca, 0x48u, "Ctrl+Alt+H") }),
+            (Hk.ClearMsg, "clear message",    new[] { (cs, 0x7Au, "Ctrl+Shift+F11"), (ca, 0x4Du, "Ctrl+Alt+M"), (ca, 0x23u, "Ctrl+Alt+End") }),
+        };
+        var working = new List<string>();
+        var failed = new List<string>();
+        foreach (var (id, what, keys) in actions)
+        {
+            var got = keys.FirstOrDefault(k => Native.RegisterHotKey(hwnd, (int)id, k.mods | Native.MOD_NOREPEAT, k.vk));
+            if (got.name != null) working.Add($"{got.name} {what}");
+            else failed.Add(what);
+        }
+        HotkeyHint.Text = working.Count > 0
+            ? "Keyboard shortcuts (work even while you are in EasyWorship):\n" + string.Join("   ·   ", working)
+            : "";
+        if (failed.Count > 0)
+        {
+            HotkeyWarning.Text = $"No free shortcut on this PC for: {string.Join(", ", failed)}. Use the buttons, or these keys while this window is active: Space, ↑, ↓, →, R, H.";
+            HotkeyWarning.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider) return;
+        switch (e.Key)
+        {
+            case Key.Space: ToggleStart(); break;
+            case Key.Up: _engine.Adjust(TimeSpan.FromMinutes(1)); break;
+            case Key.Down: _engine.Adjust(TimeSpan.FromMinutes(-1)); break;
+            case Key.Right: _engine.Adjust(TimeSpan.FromMinutes(5)); break;
+            case Key.R: ResetTimer(); break;
+            case Key.H: if (_output.IsVisible) HideOutput(); else ShowOutput(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    // ───────────────────────── timer inputs ─────────────────────────
+
+    private TimeSpan? InputDuration()
+    {
+        static int N(string t) => int.TryParse(t.Trim(), out var v) && v >= 0 ? v : -1;
+        int m = N(MinutesInput.Text), s = N(SecondsInput.Text);
+        if (m < 0 || s < 0) return null;
+        return TimeSpan.FromMinutes(m) + TimeSpan.FromSeconds(s);
+    }
+
+    private void SetDurationFromPreset(TimeSpan d)
+    {
+        _loading = true;
+        MinutesInput.Text = ((int)d.TotalMinutes).ToString();
+        SecondsInput.Text = d.Seconds.ToString();
+        _loading = false;
+        if (_engine.Mode != TimerMode.Countdown) ModeCountdown.IsChecked = true;
+        _engine.SetDuration(d);
+        _s.DurationSeconds = (int)d.TotalSeconds;
+        _s.Save();
+    }
+
+    private void Duration_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        var d = InputDuration();
+        ((TextBox)sender).BorderBrush = d == null ? Brushes.IndianRed : new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B));
+        if (d == null) return;
+        _s.DurationSeconds = (int)d.Value.TotalSeconds;
+        // Never change a live timer under the speaker because someone is typing.
+        if (!_engine.IsRunning && _engine.Elapsed == TimeSpan.Zero) _engine.SetDuration(d.Value);
+        _s.Save();
+    }
+
+    private void Until_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        _s.UntilTime = UntilInput.Text;
+        ApplyUntilTarget();
+        _s.Save();
+    }
+
+    private void ApplyUntilTarget()
+    {
+        if (DateTime.TryParse(UntilInput.Text, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out var t) ||
+            DateTime.TryParse(UntilInput.Text, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out t))
+        {
+            var target = DateTime.Today + t.TimeOfDay;
+            // Typed a time that already passed more than an hour ago? They mean tomorrow.
+            if (target < DateTime.Now.AddHours(-1)) target = target.AddDays(1);
+            _engine.SetTarget(target);
+            UntilHint.Text = $"Counting to {target:dddd h:mm tt}.";
+            UntilInput.BorderBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x41, 0x4B));
+        }
+        else
+        {
+            UntilHint.Text = "Type a time like 10:30 or 6:45 PM.";
+            UntilInput.BorderBrush = Brushes.IndianRed;
+        }
+    }
+
+    private void Mode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplyMode();
+    }
+
+    private void ApplyMode()
+    {
+        var mode = ModeUntil.IsChecked == true ? TimerMode.UntilTime : ModeUp.IsChecked == true ? TimerMode.CountUp : TimerMode.Countdown;
+        _s.Mode = (int)mode;
+        _engine.SetMode(mode);
+        CountdownPanel.Visibility = mode == TimerMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
+        UntilPanel.Visibility = mode == TimerMode.UntilTime ? Visibility.Visible : Visibility.Collapsed;
+        UpPanel.Visibility = mode == TimerMode.CountUp ? Visibility.Visible : Visibility.Collapsed;
+        if (mode == TimerMode.Countdown) _engine.SetDuration(InputDuration() ?? TimeSpan.FromSeconds(_s.DurationSeconds));
+        if (mode == TimerMode.UntilTime) ApplyUntilTarget();
+        _s.Save();
+    }
+
+    // ───────────────────────── event handlers ─────────────────────────
+
+    private void Start_Click(object sender, RoutedEventArgs e) => ToggleStart();
+    private void Reset_Click(object sender, RoutedEventArgs e) => ResetTimer();
+    private void Minus1_Click(object sender, RoutedEventArgs e) => _engine.Adjust(TimeSpan.FromMinutes(-1));
+    private void Plus1_Click(object sender, RoutedEventArgs e) => _engine.Adjust(TimeSpan.FromMinutes(1));
+    private void Plus5_Click(object sender, RoutedEventArgs e) => _engine.Adjust(TimeSpan.FromMinutes(5));
+    private void ShowHide_Click(object sender, RoutedEventArgs e) { if (_output.IsVisible) HideOutput(); else ShowOutput(); }
+
+    private void SendMessage_Click(object sender, RoutedEventArgs e) => SetMessage(MessageInput.Text);
+    private void ClearMessage_Click(object sender, RoutedEventArgs e) { MessageInput.Text = ""; SetMessage(""); }
+    private void MessageInput_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { SetMessage(MessageInput.Text); e.Handled = true; }
+    }
+
+    private void LabelPreset_Click(object sender, RoutedEventArgs e)
+    {
+        var text = (string)((Button)sender).Content;
+        LabelInput.Text = text == "(none)" ? "" : text;
+    }
+
+    private void Look_Changed(object sender, RoutedEventArgs e) => ApplyLookAndPlacement();
+    private void Slider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => ApplyLookAndPlacement();
+    private void Display_Changed(object sender, SelectionChangedEventArgs e) => ApplyLookAndPlacement();
+    private void SelectAll(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();
+
+    private void Identify_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var d in _displays) IdentifyWindow.Flash(d);
+    }
+
+    // ───────────────────────── phone remote ─────────────────────────
+
+    private void Remote_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _s.RemoteEnabled = RemoteCheck.IsChecked == true;
+        _s.Save();
+        if (_s.RemoteEnabled) StartRemote(); else StopRemote();
+    }
+
+    private void StartRemote()
+    {
+        StopRemote();
+        if (string.IsNullOrEmpty(_s.RemotePin) || _s.RemotePin.Length < 8)
+        {
+            _s.RemotePin = System.Security.Cryptography.RandomNumberGenerator.GetInt32(10_000_000, 100_000_000).ToString();
+            _s.Save();
+        }
+        try
+        {
+            _remote = new RemoteServer(_s.RemotePort, _s.RemotePin, () => _stateJson,
+                (cmd, text) => Dispatcher.Invoke(() => RemoteCommand(cmd, text)));
+            _remote.Start();
+            var ips = RemoteServer.LocalAddresses();
+            RemoteUrl.Text = ips.Count == 0
+                ? "This PC is not on a network."
+                : string.Join(Environment.NewLine, ips.Select(ip => $"http://{ip}:{_s.RemotePort}/?k={_s.RemotePin}"));
+            RemoteUrl.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            RemoteUrl.Text = $"Could not start the phone remote: {ex.Message}";
+            RemoteUrl.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void StopRemote()
+    {
+        _remote?.Dispose();
+        _remote = null;
+        RemoteUrl.Visibility = Visibility.Collapsed;
+    }
+
+    private void RemoteCommand(string cmd, string text)
+    {
+        switch (cmd)
+        {
+            case "toggle": ToggleStart(); break;
+            case "reset": ResetTimer(); break;
+            case "add60": _engine.Adjust(TimeSpan.FromMinutes(1)); break;
+            case "sub60": _engine.Adjust(TimeSpan.FromMinutes(-1)); break;
+            case "add300": _engine.Adjust(TimeSpan.FromMinutes(5)); break;
+            case "hide": if (_output.IsVisible) HideOutput(); else ShowOutput(); break;
+            case "msg": MessageInput.Text = text; SetMessage(text); break;
+            case "clear": MessageInput.Text = ""; SetMessage(""); break;
+        }
+        Tick();
+    }
+
+    private void Shutdown()
+    {
+        ReadLookFromUi();
+        _s.Save();
+        _ui.Stop();
+        StopRemote();
+        Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
+        _output.Close();
+    }
 }
-
-
-
-
-
-
