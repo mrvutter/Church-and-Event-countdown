@@ -17,11 +17,11 @@ internal static class IdentifyWindow
             ShowInTaskbar = false, ShowActivated = false, Topmost = true, ResizeMode = ResizeMode.NoResize,
             Content = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(220, 47, 124, 246)), CornerRadius = new CornerRadius(30),
+                Background = new SolidColorBrush(Color.FromArgb(235, 0x14, 0x12, 0x0B)), CornerRadius = new CornerRadius(30),
                 Child = new Viewbox
                 {
                     Margin = new Thickness(20),
-                    Child = new TextBlock { Text = d.Number.ToString(), Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontFamily = new FontFamily("Segoe UI") },
+                    Child = new TextBlock { Text = d.Number.ToString(), Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontFamily = (FontFamily)Application.Current.Resources["F.Text"] },
                 },
             },
         };
