@@ -7,15 +7,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\ChurchCountdownTimer.Installer\app.ico</ApplicationIcon>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyTitle>Church Countdown Timer</AssemblyTitle>
     <AssemblyDescription>Countdown timer for speakers, preachers and events, with a dedicated projector output</AssemblyDescription>
     <AssemblyCompany>Church Timer App</AssemblyCompany>
     <AssemblyProduct>Church Countdown Timer</AssemblyProduct>
     <AssemblyCopyright>Copyright © 2025</AssemblyCopyright>
-    <AssemblyVersion>2.2.1.0</AssemblyVersion>
-    <FileVersion>2.2.1.0</FileVersion>
-    <Version>2.2.1</Version>
+    <AssemblyVersion>2.2.2.0</AssemblyVersion>
+    <FileVersion>2.2.2.0</FileVersion>
+    <Version>2.2.2</Version>
   </PropertyGroup>
 
 </Project>
