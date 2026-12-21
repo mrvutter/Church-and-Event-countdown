@@ -50,6 +50,29 @@ public partial class MainWindow
             await TitleBar(Path.Combine(dir, $"theme-{name}-titlebar.png"));
         }
 
+        // No duplicates and no leaks: repeated applies do nothing, switching back and forth makes no new colour sets,
+        // and the window listens to the theme event exactly once.
+        var merged = Application.Current.Resources.MergedDictionaries;
+        int countBefore = merged.Count, fired = 0;
+        void Count() => fired++;
+        ThemeManager.Changed += Count;
+        ThemeManager.Apply(ThemeManager.Light); ThemeManager.Apply(ThemeManager.Light); ThemeManager.Apply(ThemeManager.Light);
+        var light1 = merged.First(d => d.Contains("C.TitleBar"));
+        ThemeManager.Apply(ThemeManager.Dark);
+        var dark1 = merged.First(d => d.Contains("C.TitleBar"));
+        ThemeManager.Apply(ThemeManager.Light);
+        var light2 = merged.First(d => d.Contains("C.TitleBar"));
+        ThemeManager.Apply(ThemeManager.Dark);
+        Is("the same choice applied again repaints nothing", fired, 3);
+        Is("switching back and forth reuses the same light colours", ReferenceEquals(light1, light2), true);
+        Is("switching back and forth reuses the same dark colours", ReferenceEquals(merged.First(d => d.Contains("C.TitleBar")), dark1), true);
+        Is("only one colour set is ever loaded at a time", merged.Count, countBefore);
+        ThemeManager.Changed -= Count;
+        Is("the window listens to theme changes once", ThemeManager.ListenerCount, 1);
+        await Task.Run(() => ThemeManager.Apply(ThemeManager.Light));   // from another thread: handed to the UI thread
+        await Task.Delay(100);
+        Is("a theme change from another thread lands safely", ThemeManager.IsLight, true);
+        ThemeManager.Apply(ThemeManager.Dark);
         ThemeSystem.IsChecked = true; await Task.Delay(100);
         Is("Match Windows follows Windows' own setting", ThemeManager.IsLight, ThemeManager.WindowsUsesLightApps());
         Is("projector look unchanged by the theme", ((SolidColorBrush)Preview.Panel.Background).Color, projectorLookBefore);

@@ -66,7 +66,10 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += OnPreviewKeyDown;
         Closing += (_, _) => Shutdown();
-        ThemeManager.Changed += MarkSelectedSwatches;   // the swatch rings are set from code, so repaint them too
+        // The swatch rings are set from code, so repaint them on a theme change. ThemeManager lives for the whole program,
+        // so let go of this window when it closes, or the event would keep it alive.
+        ThemeManager.Changed += MarkSelectedSwatches;
+        Closed += (_, _) => ThemeManager.Changed -= MarkSelectedSwatches;
         if (_s.RemoteEnabled) StartRemote();
     }
 

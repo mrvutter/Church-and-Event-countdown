@@ -15,8 +15,10 @@ public static class ThemeManager
 {
     public const string Dark = "Dark", Light = "Light", MatchWindows = "System";
 
-    private static readonly ResourceDictionary DarkColors = new() { Source = new Uri("pack://application:,,,/Themes/Dark.xaml") };
-    private static readonly ResourceDictionary LightColors = new() { Source = new Uri("pack://application:,,,/Themes/Light.xaml") };
+    // The dark set is the one App.xaml already loaded (adopted on first use, never loaded twice); the light set is
+    // loaded the first time it is needed and then kept, so switching back and forth creates nothing new.
+    private static ResourceDictionary? _dark, _light;
+    private static bool _applied;
 
     /// <summary>The operator's choice: Dark, Light or System (match Windows).</summary>
     public static string Choice { get; private set; } = Dark;
@@ -26,17 +28,33 @@ public static class ThemeManager
 
     public static event Action? Changed;
 
+    /// <summary>For the test: how many listeners the Changed event holds (one window = one).</summary>
+    internal static int ListenerCount => Changed?.GetInvocationList().Length ?? 0;
+
     public static string Normalise(string? choice) => choice switch { Light => Light, MatchWindows => MatchWindows, _ => Dark };
 
+    /// <summary>Puts the chosen colours on screen. UI thread only (it repaints windows); a call from another thread is
+    /// passed to the UI thread. Does nothing when the look would not change, so repeated notices from Windows cost nothing.</summary>
     public static void Apply(string? choice)
     {
-        Choice = Normalise(choice);
-        IsLight = Choice == Light || Choice == MatchWindows && WindowsUsesLightApps();
-        var colors = IsLight ? LightColors : DarkColors;
-        // Swap the colour set in place (App.xaml starts with Dark). Never stack a second one: the last one loaded would win.
+        var dispatcher = Application.Current.Dispatcher;
+        if (!dispatcher.CheckAccess()) { dispatcher.BeginInvoke(() => Apply(choice)); return; }
+
+        var wanted = Normalise(choice);
+        bool light = wanted == Light || wanted == MatchWindows && WindowsUsesLightApps();
+        if (_applied && wanted == Choice && light == IsLight) return;
+        Choice = wanted;
+        IsLight = light;
+        _applied = true;
+
+        // Swap the colour set in place. Never stack a second one: the last one merged would win.
         var merged = Application.Current.Resources.MergedDictionaries;
         int at = -1;
         for (int i = 0; i < merged.Count; i++) if (merged[i].Contains("C.TitleBar")) { at = i; break; }
+        if (at >= 0 && merged[at] != _light) _dark ??= merged[at];
+        var colors = light
+            ? _light ??= new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Light.xaml") }
+            : _dark ??= new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Dark.xaml") };
         if (at < 0) merged.Insert(0, colors);
         else if (merged[at] != colors) merged[at] = colors;
 
