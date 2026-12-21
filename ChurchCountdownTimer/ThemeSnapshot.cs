@@ -38,7 +38,7 @@ public partial class MainWindow
             await Shot(1160, 720, $"theme-{name}-running.png");
             Click(StartButton);
             MinutesInput.Text = "x";
-            Click(SettingsButton);
+            Click(SettingsButton); SettingsScroll.ScrollToHome();
             await Shot(1160, 720, $"theme-{name}-settings.png");
             SettingsScroll.ScrollToEnd();
             await Shot(1160, 720, $"theme-{name}-settings-end.png");

@@ -6,7 +6,7 @@
     <SolidColorBrush x:Key="B.Window" Color="#F5F5F5"/>
     <SolidColorBrush x:Key="B.Card" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="B.Field" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="B.FieldHover" Color="#F4F4F5"/>
+    <SolidColorBrush x:Key="B.FieldHover" Color="#F2F2F2"/>
     <SolidColorBrush x:Key="B.FieldLine" Color="#D4D4D8"/>
     <SolidColorBrush x:Key="B.Popup" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="B.Track" Color="#EBEBEB"/>
