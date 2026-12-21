@@ -48,6 +48,7 @@ public partial class MainWindow
         SettingsScroll.ScrollToEnd();
         await Shot(1093, 574, "settings-small-end.png");
         CloseSettings(); Is("settings close", SettingsLayer.Visibility, Visibility.Collapsed);
+        await ThemeSnapshotsAsync(dir, log);
         Is("projector window never opened by the test", _output.IsVisible, false);
         File.WriteAllLines(Path.Combine(dir, "checks.txt"), log);
     }

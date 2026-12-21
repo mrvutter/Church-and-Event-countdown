@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ChurchCountdownTimer"
         Title="Church Countdown Timer" Height="720" Width="1160" MinWidth="900" MinHeight="540"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource B.Window}" Foreground="{StaticResource B.Text}"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource B.Window}" Foreground="{DynamicResource B.Text}"
         FontFamily="{StaticResource F.Text}" FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True">
 
     <Window.Resources>
@@ -13,8 +13,8 @@
             <Setter Property="Focusable" Value="False"/>
         </Style>
         <Style x:Key="Act" TargetType="Button" BasedOn="{StaticResource Big}">
-            <Setter Property="Background" Value="{StaticResource B.Raised}"/>
-            <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+            <Setter Property="Background" Value="{DynamicResource B.Raised}"/>
+            <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Height" Value="40"/>
             <Setter Property="Margin" Value="4"/>
@@ -24,12 +24,12 @@
             <Setter Property="Width" Value="20"/>
             <Setter Property="Height" Value="20"/>
             <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Background" Value="{StaticResource B.Raised}"/>
+            <Setter Property="Background" Value="{DynamicResource B.Raised}"/>
             <Setter Property="Margin" Value="0,0,10,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="StepNo" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource B.Soft}"/>
+            <Setter Property="Foreground" Value="{DynamicResource B.Soft}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -39,7 +39,7 @@
             <Setter Property="Margin" Value="0,26,0,10"/>
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource B.Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource B.Muted}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="LineHeight" Value="20"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -47,8 +47,8 @@
     </Window.Resources>
 
     <!-- One surface, two panes, hairlines between them: one job on each side. -->
-    <Grid Background="{StaticResource B.Window}">
-        <Border BorderBrush="{StaticResource B.Line}" BorderThickness="0,1,0,0">
+    <Grid Background="{DynamicResource B.Window}">
+        <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="0.8*" MinWidth="390"/>
@@ -56,7 +56,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- 1. The time, and a message to the speaker -->
-                <Border BorderBrush="{StaticResource B.Line}" BorderThickness="0,0,1,0">
+                <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,1,0">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="48" Margin="20,0">
                             <Border Style="{StaticResource StepDot}"><TextBlock Style="{StaticResource StepNo}" Text="1"/></Border>
@@ -76,9 +76,9 @@
                                     <StackPanel x:Name="CountdownPanel">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBox x:Name="MinutesInput" Text="5" Width="96" Height="48" FontSize="24" Typography.NumeralAlignment="Tabular" FontWeight="SemiBold" TextAlignment="Center" TextChanged="Duration_Changed" GotKeyboardFocus="SelectAll"/>
-                                            <TextBlock Text="minutes" Foreground="{StaticResource B.Soft}" VerticalAlignment="Center" Margin="10,0,20,0"/>
+                                            <TextBlock Text="minutes" Foreground="{DynamicResource B.Soft}" VerticalAlignment="Center" Margin="10,0,20,0"/>
                                             <TextBox x:Name="SecondsInput" Text="0" Width="72" Height="48" FontSize="24" Typography.NumeralAlignment="Tabular" FontWeight="SemiBold" TextAlignment="Center" TextChanged="Duration_Changed" GotKeyboardFocus="SelectAll"/>
-                                            <TextBlock Text="seconds" Foreground="{StaticResource B.Soft}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                            <TextBlock Text="seconds" Foreground="{DynamicResource B.Soft}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                         </StackPanel>
                                         <WrapPanel x:Name="PresetPanel" Margin="-4,12,-4,0"/>
                                         <TextBlock x:Name="RunningHint" Style="{StaticResource Hint}" Visibility="Collapsed" Margin="0,10,0,0"
@@ -87,7 +87,7 @@
 
                                     <StackPanel x:Name="UntilPanel" Visibility="Collapsed">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="Until" Foreground="{StaticResource B.Soft}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <TextBlock Text="Until" Foreground="{DynamicResource B.Soft}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                             <TextBox x:Name="UntilInput" Text="10:30" Width="128" Height="48" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextChanged="Until_Changed" GotKeyboardFocus="SelectAll"/>
                                         </StackPanel>
                                         <TextBlock x:Name="UntilHint" Style="{StaticResource Hint}" Margin="0,10,0,0"/>
@@ -98,13 +98,13 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <Border Height="1" Background="{StaticResource B.Line}"/>
+                                <Border Height="1" Background="{DynamicResource B.Line}"/>
 
                                 <StackPanel Margin="20,0,20,20">
                                     <StackPanel Orientation="Horizontal" Height="48">
-                                        <TextBlock Text="&#xE8BD;" Style="{StaticResource Ico}" Foreground="{StaticResource B.Muted}" Margin="2,1,12,0"/>
+                                        <TextBlock Text="&#xE8BD;" Style="{StaticResource Ico}" Foreground="{DynamicResource B.Muted}" Margin="2,1,12,0"/>
                                         <TextBlock Style="{StaticResource Head}" Text="Message to the speaker"/>
-                                        <TextBlock Text="optional" FontSize="12" Foreground="{StaticResource B.Muted}" VerticalAlignment="Center" Margin="8,1,0,0"/>
+                                        <TextBlock Text="optional" FontSize="12" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center" Margin="8,1,0,0"/>
                                     </StackPanel>
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Focusable="False" Content="Clear" Click="ClearMessage_Click" Margin="2,0,-10,0"/>
@@ -121,7 +121,7 @@
                 </Border>
 
                 <!-- 2. What the projector shows, and the buttons -->
-                <Grid Grid.Column="1" Background="{StaticResource B.Card}">
+                <Grid Grid.Column="1" Background="{DynamicResource B.Card}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="48"/>
                         <RowDefinition Height="*"/>
@@ -134,18 +134,18 @@
                                 ToolTip="Settings: projector screen, title, colours, warnings, phone remote, shortcuts" AutomationProperties.Name="Settings"/>
                         <Border x:Name="OnAirBadge" DockPanel.Dock="Right" CornerRadius="8" Height="28" Padding="10,0" Background="Transparent">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse x:Name="OnAirDot" Width="6" Height="6" Fill="{StaticResource B.LineStrong}" VerticalAlignment="Center" Margin="0,1,7,0"/>
-                                <TextBlock x:Name="OnAirText" Text="Not on the projector" FontSize="13" FontWeight="Medium" Foreground="{StaticResource B.Muted}"/>
+                                <Ellipse x:Name="OnAirDot" Width="6" Height="6" Fill="{DynamicResource B.LineStrong}" VerticalAlignment="Center" Margin="0,1,7,0"/>
+                                <TextBlock x:Name="OnAirText" Text="Not on the projector" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource B.Muted}"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource StepDot}"><TextBlock Style="{StaticResource StepNo}" Text="2"/></Border>
                         <TextBlock Style="{StaticResource Head}" Text="Show it" Margin="0,0,10,0"/>
-                        <TextBlock x:Name="PreviewHiddenBanner" Text="Preview only" FontSize="12" Foreground="{StaticResource B.Muted}" VerticalAlignment="Center"
+                        <TextBlock x:Name="PreviewHiddenBanner" Text="Preview only" FontSize="12" Foreground="{DynamicResource B.Muted}" VerticalAlignment="Center"
                                    ToolTip="The projector is not showing this yet. Press START, or Put on projector."/>
                     </DockPanel>
-                    <Border x:Name="PreviewFrame" Grid.Row="1" Background="{StaticResource B.Slide}" BorderBrush="{StaticResource B.LineStrong}" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0">
+                    <Border x:Name="PreviewFrame" Grid.Row="1" Background="{DynamicResource B.Slide}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0">
                         <Viewbox Stretch="Uniform">
-                            <Border Width="1600" Height="900" Background="{StaticResource B.Card}">
+                            <Border Width="1600" Height="900" Background="#1A1A1A"><!-- fixed: the preview looks the same in both themes, like the projector -->
                                 <local:DisplayView x:Name="Preview"/>
                             </Border>
                         </Viewbox>
@@ -153,7 +153,7 @@
                     <TextBlock x:Name="StatusText" Grid.Row="2" Style="{StaticResource Hint}" Margin="20,12,20,16"/>
                     <StackPanel Grid.Row="3" Margin="20,0,20,20">
                         <Grid>
-                            <Button x:Name="StartButton" Style="{StaticResource Big}" Focusable="False" Background="{StaticResource B.Go}" Foreground="{StaticResource B.OnGo}" Height="48" Click="Start_Click">
+                            <Button x:Name="StartButton" Style="{StaticResource Big}" Focusable="False" Background="{DynamicResource B.Go}" Foreground="{DynamicResource B.OnGo}" Height="48" Click="Start_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock x:Name="StartIcon" Text="&#xE768;" Style="{StaticResource Ico}"/>
                                     <TextBlock x:Name="StartText" Text="START" VerticalAlignment="Center"/>
@@ -180,8 +180,8 @@
 
         <!-- Settings: a drawer over the right-hand side -->
         <Grid x:Name="SettingsLayer" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
-            <Border Background="#8C0E0E0E" MouseLeftButtonDown="Scrim_Click"/>
-            <Border x:Name="SettingsPanel" Width="460" HorizontalAlignment="Right" Background="{StaticResource B.Card}" BorderBrush="{StaticResource B.LineStrong}" BorderThickness="1,0,0,0">
+            <Border Background="{DynamicResource B.Scrim}" MouseLeftButtonDown="Scrim_Click"/>
+            <Border x:Name="SettingsPanel" Width="460" HorizontalAlignment="Right" Background="{DynamicResource B.Card}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1,0,0,0">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="24,16,12,16">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Focusable="False" FontSize="12" Content="&#xE711;" Click="Settings_Click" ToolTip="Close (Esc)" AutomationProperties.Name="Close settings"/>
@@ -260,8 +260,19 @@
                                        Text="Type the link into the phone's browser. If Windows asks about the firewall, choose Private networks."/>
 
                             <TextBlock Style="{StaticResource H}" Text="Keyboard shortcuts"/>
-                            <TextBlock x:Name="HotkeyHint" Style="{StaticResource Hint}" Foreground="{StaticResource B.Soft}" LineHeight="20"/>
-                            <TextBlock x:Name="HotkeyWarning" Style="{StaticResource Hint}" Foreground="{StaticResource B.Warn}" Visibility="Collapsed" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="HotkeyHint" Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" LineHeight="20"/>
+                            <TextBlock x:Name="HotkeyWarning" Style="{StaticResource Hint}" Foreground="{DynamicResource B.Warn}" Visibility="Collapsed" Margin="0,8,0,0"/>
+
+                            <!-- How this control window looks. The projector screen keeps its own colours (above). -->
+                            <TextBlock Style="{StaticResource H}" Text="Appearance"/>
+                            <Border Style="{StaticResource SegmentTrack}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="ThemeDark" Style="{StaticResource Segment}" Content="Dark" GroupName="Appearance" Tag="Dark" Checked="Appearance_Changed"/>
+                                    <RadioButton x:Name="ThemeLight" Style="{StaticResource Segment}" Content="Light" GroupName="Appearance" Tag="Light" Checked="Appearance_Changed"/>
+                                    <RadioButton x:Name="ThemeSystem" Style="{StaticResource Segment}" Content="Match Windows" GroupName="Appearance" Tag="System" Checked="Appearance_Changed"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Changes this window only. The projector keeps the colours chosen above."/>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

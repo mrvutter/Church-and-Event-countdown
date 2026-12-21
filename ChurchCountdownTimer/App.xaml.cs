@@ -13,6 +13,9 @@ public partial class App : Application
     /// <summary>True while drawing test pictures: nothing is saved and nothing goes on a screen.</summary>
     public static bool TestMode { get; private set; }
 
+    /// <summary>Test mode with --frame: also bring the test window on screen for a moment to picture the real title bar.</summary>
+    public static bool ShowFrame { get; private set; }
+
     private static string LogPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ChurchCountdownTimer", "error.log");
 
@@ -24,12 +27,12 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, ex) => { Log(ex.Exception); ex.SetObserved(); };
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((w, _) => { if (w is MainWindow m) DarkTitleBar(m); }));
         if (e.Args.Length >= 2 && e.Args[0] == "--snapshot")
         {
             // Test mode: draws the control panel off-screen into pictures. Saves no settings, takes no shortcuts,
             // and never opens the projector window, so it is safe even while the real timer is running.
             TestMode = true;
+            ShowFrame = e.Args.Contains("--frame");
             var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000, ShowInTaskbar = false, ShowActivated = false };
             w.Show();
             w.Dispatcher.BeginInvoke(async () => { try { if (e.Args.Contains("--store")) await w.StorePicturesAsync(e.Args[1]); else await w.SnapshotAsync(e.Args[1]); } catch (Exception ex) { File.WriteAllText(Path.Combine(e.Args[1], "error.txt"), ex.ToString()); } Shutdown(); });
@@ -61,24 +64,6 @@ public partial class App : Application
         MainWindow = main;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         main.Show();
-    }
-
-    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
-    /// <summary>A dark title bar to match the panel (Windows 10 2004 and later; ignored elsewhere).</summary>
-    private static void DarkTitleBar(Window w)
-    {
-        try
-        {
-            int on = 1;
-            var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
-            DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));
-            int back = 0x141414, text = 0x9C9C9C;   // 0xBBGGRR: the window colour, so bar and window read as one piece (Windows 11)
-            DwmSetWindowAttribute(hwnd, 35, ref back, sizeof(int));
-            DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));
-        }
-        catch { }
     }
 
     private static void Log(Exception? ex)

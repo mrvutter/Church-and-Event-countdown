@@ -42,6 +42,9 @@ public sealed class Settings
     public int RemotePort { get; set; } = 8088;
     public string RemotePin { get; set; } = "";
 
+    // This control window: Dark, Light or System (match Windows). The projector screen is not affected.
+    public string Appearance { get; set; } = "Dark";
+
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ChurchCountdownTimer", "settings.json");
 

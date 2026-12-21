@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +17,7 @@ namespace ChurchCountdownTimer;
 public partial class MainWindow : Window
 {
     private static Brush B(string name) => (Brush)Application.Current.FindResource("B." + name);
+    private const int WM_SETTINGCHANGE = 0x001A;
 
     private readonly Settings _s = App.TestMode ? new Settings() : Settings.Load();
     private readonly TimerEngine _engine = new();
@@ -36,6 +38,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        ThemeManager.Apply(_s.Appearance);
         InitializeComponent();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 20);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);
@@ -57,11 +60,13 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).Handle;
+            ThemeManager.ApplyTitleBar(this);
             HwndSource.FromHwnd(hwnd)!.AddHook(WndProc);
             if (!App.TestMode) RegisterHotkeys(hwnd);
         };
         PreviewKeyDown += OnPreviewKeyDown;
         Closing += (_, _) => Shutdown();
+        ThemeManager.Changed += MarkSelectedSwatches;   // the swatch rings are set from code, so repaint them too
         if (_s.RemoteEnabled) StartRemote();
     }
 
@@ -91,6 +96,7 @@ public partial class MainWindow : Window
         ProgressCheck.IsChecked = _s.ShowProgressBar;
         ClockCheck.IsChecked = _s.ShowClock;
         RemoteCheck.IsChecked = _s.RemoteEnabled;
+        (ThemeManager.Choice == ThemeManager.Light ? ThemeLight : ThemeManager.Choice == ThemeManager.MatchWindows ? ThemeSystem : ThemeDark).IsChecked = true;
 
         _engine.SetDuration(d);
     }
@@ -139,7 +145,7 @@ public partial class MainWindow : Window
         System.Windows.Data.Binding Own(string path) => new(path) { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent };
         var chip = new FrameworkElementFactory(typeof(Border));
         chip.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
-        chip.SetValue(Border.BorderBrushProperty, B("LineStrong"));
+        chip.SetResourceReference(Border.BorderBrushProperty, "B.LineStrong");
         chip.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         chip.SetBinding(Border.BackgroundProperty, Own("Background"));
         // The ring stands clear of the colour, so it shows around white as well.
@@ -244,6 +250,11 @@ public partial class MainWindow : Window
         {
             OnHotkey((Hk)wParam.ToInt32());
             handled = true;
+        }
+        else if (msg == WM_SETTINGCHANGE && lParam != IntPtr.Zero && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet")
+        {
+            // Windows switched between light and dark: follow it when the operator chose "Match Windows".
+            Dispatcher.BeginInvoke(ThemeManager.WindowsThemeChanged, DispatcherPriority.Background);
         }
         else if (msg == Native.WM_DISPLAYCHANGE)
         {
@@ -587,6 +598,15 @@ public partial class MainWindow : Window
     }
 
     private void Look_Changed(object sender, RoutedEventArgs e) => ApplyLookAndPlacement();
+
+    /// <summary>Dark, Light or Match Windows: repaints this window straight away and is remembered.</summary>
+    private void Appearance_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _s.Appearance = ThemeManager.Normalise((string)((FrameworkElement)sender).Tag);
+        ThemeManager.Apply(_s.Appearance);
+        _s.Save();
+    }
     private void Slider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => ApplyLookAndPlacement();
     private void Display_Changed(object sender, SelectionChangedEventArgs e) => ApplyLookAndPlacement();
     private void SelectAll(object sender, KeyboardFocusChangedEventArgs e) => ((TextBox)sender).SelectAll();
