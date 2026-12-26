@@ -80,7 +80,8 @@ public partial class MainWindow : Window
         var d = TimeSpan.FromSeconds(_s.DurationSeconds);
         MinutesInput.Text = ((int)d.TotalMinutes).ToString();
         SecondsInput.Text = d.Seconds.ToString();
-        UntilInput.Text = _s.UntilTime;
+        ShowUntil(DateTime.TryParse(_s.UntilTime, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out var at)
+                  || DateTime.TryParse(_s.UntilTime, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out at) ? at.TimeOfDay : new TimeSpan(10, 30, 0));
         LabelInput.Text = _s.Label;
         (_s.Mode == 1 ? ModeUntil : _s.Mode == 2 ? ModeUp : ModeCountdown).IsChecked = true;
 
@@ -283,26 +284,38 @@ public partial class MainWindow : Window
         if (_engine.Mode == TimerMode.Countdown && !_s.AllowOvertime && _engine.IsRunning && _engine.Remaining <= TimeSpan.Zero)
             _engine.StopAtZero();
 
+        // A clock time left from an earlier service means the next time the clock gets there.
+        if (_engine.Mode == TimerMode.UntilTime && !_outputWanted && _engine.Remaining < TimeSpan.FromHours(-1)) ApplyUntilTarget();
+
         var st = BuildState();
         Preview.Render(st);
         if (_output.IsVisible) _output.View.Render(st);   // DisplayView skips frames where nothing changed
 
-        const string Play = "\uE768", Pause = "\uE769", Tick = "\uE73E", Screen = "\uE7F4", Hide = "\uED1A";
-        (StartIcon.Text, StartText.Text) = _engine.Mode == TimerMode.UntilTime
-                ? (_output.IsVisible ? (Tick, "ON THE PROJECTOR") : (Screen, "SHOW ON PROJECTOR"))
-            : _engine.IsRunning ? (Pause, "PAUSE") : (Play, _engine.Elapsed > TimeSpan.Zero ? "CONTINUE" : "START");
+        const string Play = "\uE768", Pause = "\uE769", Tick = "\uE73E", Again = "\uE72C", Screen = "\uE7F4", Hide = "\uED1A";
+        bool until = _engine.Mode == TimerMode.UntilTime, live = until ? _outputWanted : _engine.IsRunning, up = _engine.TimeUp;
+        (StartIcon.Text, StartText.Text) =
+            until && live && _untilWaiting && ReadUntil() is { } next ? (Tick, "CHANGE TO " + Clock(NextTime(next)))
+            : up && !until && _durationWaiting && InputDuration() is { } wanted ? (Play, "START " + TimerEngine.Format(wanted, TimerMode.Countdown))
+            : up && (live || !until) ? (Again, "NEW TIMER")
+            : until ? (live ? (Tick, "ENDS AT " + Clock(_engine.Target)) : (Play, "START"))
+            : live ? (Pause, "PAUSE") : (Play, _engine.Elapsed > TimeSpan.Zero ? "CONTINUE" : "START");
         // Amber while it is the thing to press next, calm once it is doing its job.
-        bool calm = _engine.IsRunning || _engine.Mode == TimerMode.UntilTime && _output.IsVisible;
+        bool calm = live && !up && !(until && _untilWaiting);
+        bool asking = ClearAsking;
+        ClearText.Text = asking ? "Press again" : "Clear";
+        ClearButton.Background = B(asking ? "LiveSoft" : "Raised");
+        ClearButton.Foreground = B(asking ? "LiveText" : "Text");
+        ShowTimeHints();
         StartButton.Background = B(calm ? "Raised" : "Go");
         StartButton.Foreground = B(calm ? "Text" : "OnGo");
         StartKey.Foreground = calm ? B("Muted") : KeyOnAmber;
         ShowHideIcon.Text = _output.IsVisible ? Hide : Screen;
         ShowHideText.Text = _output.IsVisible ? "Take the timer off the projector" : "Put on projector without starting";
+        ShowHideButton.Visibility = until && !_output.IsVisible ? Visibility.Collapsed : Visibility.Visible;   // START does just that for a clock time
         ShowHideButton.Background = B(_output.IsVisible ? "LiveSoft" : "Raised");
         ShowHideButton.Foreground = B(_output.IsVisible ? "LiveText" : "Text");
         PreviewFrame.BorderBrush = B(_output.IsVisible ? "Stop" : "LineStrong");
         PreviewHiddenBanner.Visibility = _output.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-        RunningHint.Visibility = _engine.Elapsed > TimeSpan.Zero && _engine.Mode == TimerMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
 
         var d = CurrentDisplay;
         if (_output.IsVisible && d != null)
@@ -324,6 +337,8 @@ public partial class MainWindow : Window
         _stateJson = JsonSerializer.Serialize(new
         {
             time = st.Time,
+            over = st.Over,
+            go = StartText.Text,
             color = $"#{st.TimeColor.R:X2}{st.TimeColor.G:X2}{st.TimeColor.B:X2}",
             running = _engine.IsRunning || _engine.Mode == TimerMode.UntilTime,
             visible = _output.IsVisible,
@@ -358,11 +373,12 @@ public partial class MainWindow : Window
         }
 
         bool blinkPhase = DateTime.Now.Millisecond >= 500;
-        bool dim = over && rem.TotalSeconds <= -1 && _s.FlashOvertime && blinkPhase;
+        var overText = mode == TimerMode.CountUp ? "" : TimerEngine.FormatOver(rem);   // rem never goes below zero when the extra time is switched off
+        bool dim = overText.Length > 0 && _s.FlashOvertime && blinkPhase;
         bool msgDim = FlashMessageCheck.IsChecked == true && _message.Length > 0
                       && (DateTime.Now - _messageAt).TotalSeconds < 5 && blinkPhase;
 
-        return new DisplayState(text, color, dim, _s.Label, _message, msgDim, _engine.Progress,
+        return new DisplayState(text, color, overText, dim, _s.Label, _message, msgDim, _engine.Progress,
             _s.ShowClock ? DateTime.Now.ToString("t") : "");
     }
 
@@ -383,21 +399,66 @@ public partial class MainWindow : Window
         _output.HideOutput();
     }
 
-    private void ToggleStart()
+    /// <summary>The big button. Start, pause or continue; and once time is up, get ready for the next timer.</summary>
+    private void ToggleStart(bool here = false)
     {
-        if (_engine.Mode == TimerMode.UntilTime) { ShowOutput(); return; }
-        if (!_engine.IsRunning && !_output.IsVisible) ShowOutput();
-        if (!_engine.IsRunning && _engine.Mode == TimerMode.Countdown && _engine.StoppedAtZero)
+        if (_engine.Mode == TimerMode.UntilTime)
         {
-            _engine.SetDuration(InputDuration() ?? _engine.Duration);
+            if (_outputWanted && _engine.TimeUp && !_untilWaiting) { ClearTimer(here); return; }
+            if (ReadUntil() == null) { if (here) UntilHour.Focus(); return; }
+            if (_untilWaiting || !_outputWanted && _engine.TimeUp) ApplyUntilTarget();
+            ShowOutput();
+            return;
         }
+        if (_engine.TimeUp)
+        {
+            bool next = _durationWaiting && _engine.Mode == TimerMode.Countdown;   // the next time is typed already: clear and start in one press
+            ClearTimer(here && !next);
+            if (!next) return;
+        }
+        if (!_engine.IsRunning && _engine.Mode == TimerMode.Countdown && _engine.Duration == TimeSpan.Zero) { if (here) MinutesInput.Focus(); return; }
+        if (!_engine.IsRunning && !_output.IsVisible) ShowOutput();
         _engine.Toggle();
     }
 
-    private void ResetTimer()
+    /// <summary>Stops the timer and puts it back to the chosen time, ready for the next one. Pressed in this window, the
+    /// cursor goes to the time, so the next one can be typed straight away.</summary>
+    private void ClearTimer(bool here = false)
     {
-        if (_engine.Mode == TimerMode.Countdown) _engine.SetDuration(InputDuration() ?? _engine.Duration);
-        _engine.Reset();
+        _clearAsked = default;
+        _durationWaiting = false;
+        if (_engine.Mode == TimerMode.Countdown)
+        {
+            _engine.Reset();
+            _engine.SetDuration(InputDuration() ?? _engine.Duration);
+            if (here) MinutesInput.Focus();
+        }
+        else if (_engine.Mode == TimerMode.UntilTime)
+        {
+            HideOutput();   // a clock time cannot stand still, so it comes off the projector until the next START
+            ApplyUntilTarget();
+            if (here) UntilHour.Focus();
+        }
+        else _engine.Reset();
+    }
+
+    private bool _durationWaiting;   // a new length is typed while a timer is running or over
+
+    // A timer that is running in front of people is cleared only on a second press.
+    private DateTime _clearAsked;
+    private bool ClearAsking => DateTime.UtcNow - _clearAsked < TimeSpan.FromSeconds(3);
+
+    private void AskClear()
+    {
+        bool live = !_engine.TimeUp && (_engine.IsRunning || _engine.Mode == TimerMode.UntilTime && _outputWanted);
+        if (live && !ClearAsking) { _clearAsked = DateTime.UtcNow; return; }
+        ClearTimer(here: true);
+    }
+
+    private void Adjust(int minutes)
+    {
+        _engine.Adjust(TimeSpan.FromMinutes(minutes));
+        if (_engine.Mode == TimerMode.UntilTime) { ShowUntil(_engine.Target.TimeOfDay); RememberUntil(); }
     }
 
     private void SetMessage(string msg)
@@ -411,10 +472,10 @@ public partial class MainWindow : Window
         switch (k)
         {
             case Hk.Toggle: ToggleStart(); break;
-            case Hk.Plus1: _engine.Adjust(TimeSpan.FromMinutes(1)); break;
-            case Hk.Minus1: _engine.Adjust(TimeSpan.FromMinutes(-1)); break;
-            case Hk.Plus5: _engine.Adjust(TimeSpan.FromMinutes(5)); break;
-            case Hk.Reset: ResetTimer(); break;
+            case Hk.Plus1: Adjust(1); break;
+            case Hk.Minus1: Adjust(-1); break;
+            case Hk.Plus5: Adjust(5); break;
+            case Hk.Reset: ClearTimer(); break;
             case Hk.ShowHide: if (_output.IsVisible) HideOutput(); else ShowOutput(); break;
             case Hk.ClearMsg: SetMessage(""); break;
         }
@@ -427,7 +488,7 @@ public partial class MainWindow : Window
         const uint cs = Native.MOD_CONTROL | Native.MOD_SHIFT, ca = Native.MOD_CONTROL | Native.MOD_ALT;
         var actions = new (Hk id, string what, (uint mods, uint vk, string name)[] keys)[]
         {
-            (Hk.Reset,    "reset",            new[] { (cs, 0x74u, "Ctrl+Shift+F5"),  (ca, 0x52u, "Ctrl+Alt+R") }),
+            (Hk.Reset,    "clear",            new[] { (cs, 0x74u, "Ctrl+Shift+F5"),  (ca, 0x52u, "Ctrl+Alt+R") }),
             (Hk.Minus1,   "−1 min",           new[] { (cs, 0x75u, "Ctrl+Shift+F6"),  (ca, 0x22u, "Ctrl+Alt+PgDn") }),
             (Hk.Plus1,    "+1 min",           new[] { (cs, 0x76u, "Ctrl+Shift+F7"),  (ca, 0x21u, "Ctrl+Alt+PgUp") }),
             (Hk.Plus5,    "+5 min",           new[] { (cs, 0x77u, "Ctrl+Shift+F8"),  (ca, 0x24u, "Ctrl+Alt+Home") }),
@@ -460,14 +521,28 @@ public partial class MainWindow : Window
             if (e.Key == Key.Escape && Keyboard.FocusedElement is not ComboBoxItem) { CloseSettings(); e.Handled = true; }
             return;
         }
+        if (HelpLayer.Visibility == Visibility.Visible)
+        {
+            if (e.Key == Key.Escape) { HelpLayer.Visibility = Visibility.Collapsed; e.Handled = true; }
+            return;
+        }
+        if (e.Key is Key.Enter or Key.Space && (Keyboard.FocusedElement == MinutesInput || Keyboard.FocusedElement == SecondsInput
+            || Keyboard.FocusedElement == UntilHour || Keyboard.FocusedElement == UntilMinute))
+        {
+            // The time is typed: Enter (or Space, as everywhere else) starts it. It never pauses one that is running.
+            Keyboard.ClearFocus(); Focus();
+            if (!_engine.IsRunning || _engine.TimeUp) ToggleStart(here: true);
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider) return;
         switch (e.Key)
         {
-            case Key.Space: ToggleStart(); break;
-            case Key.Up: _engine.Adjust(TimeSpan.FromMinutes(1)); break;
-            case Key.Down: _engine.Adjust(TimeSpan.FromMinutes(-1)); break;
-            case Key.Right: _engine.Adjust(TimeSpan.FromMinutes(5)); break;
-            case Key.R: ResetTimer(); break;
+            case Key.Space: ToggleStart(here: true); break;
+            case Key.Up: Adjust(1); break;
+            case Key.Down: Adjust(-1); break;
+            case Key.Right: Adjust(5); break;
+            case Key.R: AskClear(); break;
             case Key.H: if (_output.IsVisible) HideOutput(); else ShowOutput(); break;
             default: return;
         }
@@ -491,7 +566,10 @@ public partial class MainWindow : Window
         SecondsInput.Text = d.Seconds.ToString();
         _loading = false;
         if (_engine.Mode != TimerMode.Countdown) ModeCountdown.IsChecked = true;
+        _durationWaiting = false;
+        if (_engine.TimeUp) _engine.Reset();   // over: the next one waits for START
         _engine.SetDuration(d);
+        MarkInput(MinutesInput, true); MarkInput(SecondsInput, true);
         _s.DurationSeconds = (int)d.TotalSeconds;
         _s.Save();
     }
@@ -501,19 +579,36 @@ public partial class MainWindow : Window
         if (_loading) return;
         var d = InputDuration();
         MarkInput((TextBox)sender, d != null);
-        if (d == null) return;
+        if (d == null) { _durationWaiting = false; return; }
         _s.DurationSeconds = (int)d.Value.TotalSeconds;
         // Never change a live timer under the speaker because someone is typing.
-        if (!_engine.IsRunning && _engine.Elapsed == TimeSpan.Zero) _engine.SetDuration(d.Value);
+        // Time over is live too: people are watching it. What is typed then waits for the big button. A paused one is replaced.
+        _durationWaiting = (_engine.IsRunning || _engine.TimeUp) && d.Value > TimeSpan.Zero;
+        if (!_engine.IsRunning && !_engine.TimeUp) { _engine.Reset(); _engine.SetDuration(d.Value); }
         _s.Save();
     }
 
-    private void Until_Changed(object sender, TextChangedEventArgs e)
+    private void Until_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        _s.UntilTime = UntilInput.Text;
-        ApplyUntilTarget();
-        _s.Save();
+        if (sender is RadioButton && Number(UntilHour) is 0 or (> 12 and <= 23))   // AM or PM chosen after "18": it is 6 now
+        {
+            _loading = true;
+            UntilHour.Text = (Number(UntilHour) % 12 == 0 ? 12 : Number(UntilHour) % 12).ToString();
+            _loading = false;
+        }
+        var at = ReadUntil();
+        MarkInput(UntilHour, at != null || HourOk); MarkInput(UntilMinute, at != null || MinuteOk);
+        if (at == null) { _untilWaiting = false; return; }
+        if (at.Value.Hours != (Number(UntilHour) % 12) + (UntilPm.IsChecked == true ? 12 : 0))   // typed on the 24-hour clock
+        {
+            _loading = true;
+            (at.Value.Hours >= 12 ? UntilPm : UntilAm).IsChecked = true;
+            _loading = false;
+        }
+        // On the projector, a time being typed waits for the button: half of it must never flash up in front of people.
+        if (_outputWanted) _untilWaiting = NextTime(at.Value) != _engine.Target;
+        else ApplyUntilTarget();
     }
 
     private static void MarkInput(TextBox box, bool valid)
@@ -521,23 +616,104 @@ public partial class MainWindow : Window
         if (valid) box.ClearValue(BorderBrushProperty); else box.BorderBrush = B("Stop");
     }
 
+    // ───────────────────────── end at a set time ─────────────────────────
+
+    private bool _untilWaiting;        // a new time is typed while another one is on the projector
+    private DateTime _quickFrom;       // the quick times were made for this quarter of an hour
+
+    private static int Number(TextBox b) => int.TryParse(b.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : -1;
+    private bool HourOk => Number(UntilHour) is >= 0 and <= 23;
+    private bool MinuteOk => Number(UntilMinute) is >= 0 and <= 59;
+
+    /// <summary>The time of day in the boxes. 18 means 6 in the evening whatever AM or PM says. Null while it is not a time.</summary>
+    private TimeSpan? ReadUntil()
+    {
+        if (!HourOk || !MinuteOk) return null;
+        int h = Number(UntilHour);
+        if (h is > 0 and <= 12) h = h % 12 + (UntilPm.IsChecked == true ? 12 : 0);
+        return new TimeSpan(h, Number(UntilMinute), 0);
+    }
+
+    private void ShowUntil(TimeSpan t)
+    {
+        bool was = _loading;
+        _loading = true;
+        UntilHour.Text = (t.Hours % 12 == 0 ? 12 : t.Hours % 12).ToString();
+        UntilMinute.Text = t.Minutes.ToString("00");
+        (t.Hours >= 12 ? UntilPm : UntilAm).IsChecked = true;
+        MarkInput(UntilHour, true); MarkInput(UntilMinute, true);
+        _untilWaiting = false;
+        _loading = was;
+    }
+
+    /// <summary>The next moment the clock shows this time: today, or tomorrow when it has gone by.</summary>
+    private static DateTime NextTime(TimeSpan t) => DateTime.Today + t is var at && at > DateTime.Now ? at : at.AddDays(1);
+
+    private static string Clock(DateTime t) => t.ToString("h:mm tt", CultureInfo.InvariantCulture);
+
     private void ApplyUntilTarget()
     {
-        if (DateTime.TryParse(UntilInput.Text, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out var t) ||
-            DateTime.TryParse(UntilInput.Text, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out t))
+        if (ReadUntil() is not { } t) return;
+        _untilWaiting = false;
+        _engine.SetTarget(NextTime(t));
+        RememberUntil();
+    }
+
+    private void RememberUntil()
+    {
+        _s.UntilTime = _engine.Target.ToString("HH:mm", CultureInfo.InvariantCulture);
+        _s.Save();
+    }
+
+    /// <summary>Buttons for the next quarter hours and full hours, made again as the clock moves on.</summary>
+    private void RefreshQuickTimes()
+    {
+        var now = DateTime.Now;
+        var from = now.Date.AddMinutes(((int)now.TimeOfDay.TotalMinutes / 15 + 1) * 15);
+        if (from == _quickFrom) return;
+        _quickFrom = from;
+        UntilQuick.Children.Clear();
+        var hour = from.Date.AddHours(from.Hour);
+        foreach (var at in Enumerable.Range(0, 4).Select(i => from.AddMinutes(15 * i)).Concat(new[] { hour.AddHours(2), hour.AddHours(3) }).Distinct())
         {
-            var target = DateTime.Today + t.TimeOfDay;
-            // Typed a time that already passed more than an hour ago? They mean tomorrow.
-            if (target < DateTime.Now.AddHours(-1)) target = target.AddDays(1);
-            _engine.SetTarget(target);
-            UntilHint.Text = $"Counting to {target:dddd h:mm tt}.";
-            MarkInput(UntilInput, true);
+            var b = new Button { Content = Clock(at), Style = (Style)FindResource("Btn") };
+            b.Click += (_, _) => { ShowUntil(at.TimeOfDay); ApplyUntilTarget(); };
+            UntilQuick.Children.Add(b);
         }
+    }
+
+    private static string InWords(TimeSpan t)
+    {
+        int min = (int)Math.Ceiling(t.TotalMinutes), h = min / 60, m = min % 60;
+        static string N(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
+        return h == 0 ? N(m, "minute") : m == 0 ? N(h, "hour") : $"{N(h, "hour")} {N(m, "minute")}";
+    }
+
+    /// <summary>The line under the time: what will happen, in plain words, and always true right now.</summary>
+    private void ShowTimeHints()
+    {
+        if (_engine.Mode == TimerMode.Countdown)
+        {
+            RunningHint.Text = _engine.TimeUp ? _durationWaiting ? "Time is up. Press START for the next timer." : "Time is up. Choose the next time above, then press START."
+                : _engine.IsRunning ? "The timer is running. A time you type waits until you press Clear. The quick buttons change it straight away."
+                : _engine.Elapsed > TimeSpan.Zero ? "Paused. Press CONTINUE, or choose another time to replace it." : "";
+            RunningHint.Visibility = RunningHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (_engine.Mode != TimerMode.UntilTime) return;
+        RefreshQuickTimes();
+        var now = DateTime.Now;
+        if (ReadUntil() is not { } t) { UntilHint.Text = "Type the hour in the first box and the minutes in the second, like 10 and 30."; return; }
+        if (_outputWanted && _engine.TimeUp && !_untilWaiting) { UntilHint.Text = $"It is {Clock(now)}. Time is up. Choose the next time above."; return; }
+        var at = _untilWaiting || _engine.TimeUp ? NextTime(t) : _engine.Target;
+        var text = $"It is {Clock(now)} now. The timer {(_outputWanted && !_untilWaiting ? $"shows {InWords(at - now)} and reaches" : $"will show {InWords(at - now)} and reach")} 00:00 at {Clock(at)}";
+        if (at.Date == now.Date) text += ".";
         else
         {
-            UntilHint.Text = "Type a time like 10:30 or 6:45 PM.";
-            MarkInput(UntilInput, false);
+            text += " tomorrow.";
+            var other = at.AddHours(-12);   // 10:30 AM has gone by, but 10:30 PM has not
+            if (other > now && other.Date == now.Date) text += $" For {Clock(other)} today, choose {(other.Hour >= 12 ? "PM" : "AM")}.";
         }
+        UntilHint.Text = text;
     }
 
     private void Mode_Changed(object sender, RoutedEventArgs e)
@@ -551,9 +727,15 @@ public partial class MainWindow : Window
         var mode = ModeUntil.IsChecked == true ? TimerMode.UntilTime : ModeUp.IsChecked == true ? TimerMode.CountUp : TimerMode.Countdown;
         _s.Mode = (int)mode;
         _engine.SetMode(mode);
+        _durationWaiting = false;
         CountdownPanel.Visibility = mode == TimerMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
         UntilPanel.Visibility = mode == TimerMode.UntilTime ? Visibility.Visible : Visibility.Collapsed;
-        UpPanel.Visibility = mode == TimerMode.CountUp ? Visibility.Visible : Visibility.Collapsed;
+        ModeHint.Text = mode switch
+        {
+            TimerMode.Countdown => "How long should it run? It counts down to 00:00.",
+            TimerMode.UntilTime => "What time should it reach 00:00? For example, when the service starts.",
+            _ => "Starts at 00:00 and counts up, like a stopwatch.",
+        };
         if (mode == TimerMode.Countdown) _engine.SetDuration(InputDuration() ?? TimeSpan.FromSeconds(_s.DurationSeconds));
         if (mode == TimerMode.UntilTime) ApplyUntilTarget();
         _s.Save();
@@ -561,11 +743,11 @@ public partial class MainWindow : Window
 
     // ───────────────────────── event handlers ─────────────────────────
 
-    private void Start_Click(object sender, RoutedEventArgs e) => ToggleStart();
-    private void Reset_Click(object sender, RoutedEventArgs e) => ResetTimer();
-    private void Minus1_Click(object sender, RoutedEventArgs e) => _engine.Adjust(TimeSpan.FromMinutes(-1));
-    private void Plus1_Click(object sender, RoutedEventArgs e) => _engine.Adjust(TimeSpan.FromMinutes(1));
-    private void Plus5_Click(object sender, RoutedEventArgs e) => _engine.Adjust(TimeSpan.FromMinutes(5));
+    private void Start_Click(object sender, RoutedEventArgs e) => ToggleStart(here: true);
+    private void Clear_Click(object sender, RoutedEventArgs e) => AskClear();
+    private void Minus1_Click(object sender, RoutedEventArgs e) => Adjust(-1);
+    private void Plus1_Click(object sender, RoutedEventArgs e) => Adjust(1);
+    private void Plus5_Click(object sender, RoutedEventArgs e) => Adjust(5);
     private void ShowHide_Click(object sender, RoutedEventArgs e) { if (_output.IsVisible) HideOutput(); else ShowOutput(); }
 
     private void SendMessage_Click(object sender, RoutedEventArgs e) => SetMessage(MessageInput.Text);
@@ -579,6 +761,9 @@ public partial class MainWindow : Window
     {
         LabelInput.Text = sender == NoTitleButton ? "" : (string)((Button)sender).Content;
     }
+
+    private void Help_Click(object sender, RoutedEventArgs e) => HelpLayer.Visibility = HelpLayer.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+    private void HelpScrim_Click(object sender, MouseButtonEventArgs e) => HelpLayer.Visibility = Visibility.Collapsed;
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
@@ -667,10 +852,10 @@ public partial class MainWindow : Window
         switch (cmd)
         {
             case "toggle": ToggleStart(); break;
-            case "reset": ResetTimer(); break;
-            case "add60": _engine.Adjust(TimeSpan.FromMinutes(1)); break;
-            case "sub60": _engine.Adjust(TimeSpan.FromMinutes(-1)); break;
-            case "add300": _engine.Adjust(TimeSpan.FromMinutes(5)); break;
+            case "reset": ClearTimer(); break;
+            case "add60": Adjust(1); break;
+            case "sub60": Adjust(-1); break;
+            case "add300": Adjust(5); break;
             case "hide": if (_output.IsVisible) HideOutput(); else ShowOutput(); break;
             case "msg": MessageInput.Text = text; SetMessage(text); break;
             case "clear": MessageInput.Text = ""; SetMessage(""); break;

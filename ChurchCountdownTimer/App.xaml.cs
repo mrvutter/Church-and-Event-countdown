@@ -32,6 +32,7 @@ public partial class App : Application
             // Test mode: draws the control panel off-screen into pictures. Saves no settings, takes no shortcuts,
             // and never opens the projector window, so it is safe even while the real timer is running.
             TestMode = true;
+            Directory.CreateDirectory(e.Args[1]);
             ShowFrame = e.Args.Contains("--frame");
             var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000, ShowInTaskbar = false, ShowActivated = false };
             w.Show();

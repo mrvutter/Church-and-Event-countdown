@@ -58,20 +58,26 @@
                 <!-- 1. The time, and a message to the speaker -->
                 <Border BorderBrush="{DynamicResource B.Line}" BorderThickness="0,0,1,0">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="48" Margin="20,0">
+                        <DockPanel DockPanel.Dock="Top" Height="48" Margin="20,0,10,0">
+                            <Button x:Name="HelpButton" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Focusable="False" Click="Help_Click" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE897;" Style="{StaticResource Ico}"/><TextBlock Text="How to use this" VerticalAlignment="Center"/></StackPanel>
+                            </Button>
                             <Border Style="{StaticResource StepDot}"><TextBlock Style="{StaticResource StepNo}" Text="1"/></Border>
                             <TextBlock Style="{StaticResource Head}" Text="Choose the time"/>
-                        </StackPanel>
+                        </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <StackPanel Margin="20,4,20,22">
-                                    <Border Style="{StaticResource SegmentTrack}" HorizontalAlignment="Left" Margin="0,0,0,20">
+                                    <Border Style="{StaticResource SegmentTrack}" HorizontalAlignment="Left" Margin="0,0,0,12">
                                         <StackPanel Orientation="Horizontal">
                                             <RadioButton x:Name="ModeCountdown" Style="{StaticResource Segment}" Content="Count down" GroupName="Mode" Checked="Mode_Changed"/>
-                                            <RadioButton x:Name="ModeUntil" Style="{StaticResource Segment}" Content="To a clock time" GroupName="Mode" Checked="Mode_Changed"/>
+                                            <RadioButton x:Name="ModeUntil" Style="{StaticResource Segment}" Content="End at a set time" GroupName="Mode" Checked="Mode_Changed"/>
                                             <RadioButton x:Name="ModeUp" Style="{StaticResource Segment}" Content="Count up" GroupName="Mode" Checked="Mode_Changed"/>
                                         </StackPanel>
                                     </Border>
+
+                                    <!-- What the chosen kind of timer does, in one line -->
+                                    <TextBlock x:Name="ModeHint" Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" Margin="0,0,0,16"/>
 
                                     <StackPanel x:Name="CountdownPanel">
                                         <StackPanel Orientation="Horizontal">
@@ -81,22 +87,24 @@
                                             <TextBlock Text="seconds" Foreground="{DynamicResource B.Soft}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                         </StackPanel>
                                         <WrapPanel x:Name="PresetPanel" Margin="-4,12,-4,0"/>
-                                        <TextBlock x:Name="RunningHint" Style="{StaticResource Hint}" Visibility="Collapsed" Margin="0,10,0,0"
-                                                   Text="The timer has started. A time you type is used after you press Reset; the quick buttons above change it straight away."/>
+                                        <TextBlock x:Name="RunningHint" Style="{StaticResource Hint}" Visibility="Collapsed" Margin="0,10,0,0"/>
                                     </StackPanel>
 
                                     <StackPanel x:Name="UntilPanel" Visibility="Collapsed">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="Until" Foreground="{DynamicResource B.Soft}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                            <TextBox x:Name="UntilInput" Text="10:30" Width="128" Height="48" FontSize="24" FontWeight="SemiBold" TextAlignment="Center" TextChanged="Until_Changed" GotKeyboardFocus="SelectAll"/>
+                                            <TextBox x:Name="UntilHour" Text="10" MaxLength="2" Width="72" Height="48" FontSize="24" Typography.NumeralAlignment="Tabular" FontWeight="SemiBold" TextAlignment="Center" TextChanged="Until_Changed" GotKeyboardFocus="SelectAll" AutomationProperties.Name="Hour"/>
+                                            <TextBlock Text=":" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource B.Soft}" VerticalAlignment="Center" Margin="8,0,8,3"/>
+                                            <TextBox x:Name="UntilMinute" Text="30" MaxLength="2" Width="72" Height="48" FontSize="24" Typography.NumeralAlignment="Tabular" FontWeight="SemiBold" TextAlignment="Center" TextChanged="Until_Changed" GotKeyboardFocus="SelectAll" AutomationProperties.Name="Minutes"/>
+                                            <Border Style="{StaticResource SegmentTrack}" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="UntilAm" Style="{StaticResource Segment}" Content="AM" GroupName="AmPm" IsChecked="True" Focusable="False" Checked="Until_Changed"/>
+                                                    <RadioButton x:Name="UntilPm" Style="{StaticResource Segment}" Content="PM" GroupName="AmPm" Focusable="False" Checked="Until_Changed"/>
+                                                </StackPanel>
+                                            </Border>
                                         </StackPanel>
+                                        <WrapPanel x:Name="UntilQuick" Margin="-4,12,-4,0"/>
                                         <TextBlock x:Name="UntilHint" Style="{StaticResource Hint}" Margin="0,10,0,0"/>
-                                    </StackPanel>
-
-                                    <StackPanel x:Name="UpPanel" Visibility="Collapsed">
-                                        <TextBlock Style="{StaticResource Hint}" Text="Starts at 00:00 and counts up, like a stopwatch."/>
-                                    </StackPanel>
-                                </StackPanel>
+                                    </StackPanel>                                </StackPanel>
 
                                 <Border Height="1" Background="{DynamicResource B.Line}"/>
 
@@ -165,7 +173,7 @@
                             <Button Style="{StaticResource Act}" Click="Minus1_Click" Content="−1 min"/>
                             <Button Style="{StaticResource Act}" Click="Plus1_Click" Content="+1 min"/>
                             <Button Style="{StaticResource Act}" Click="Plus5_Click" Content="+5 min"/>
-                            <Button Style="{StaticResource Act}" Click="Reset_Click"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE72C;" Style="{StaticResource Ico}"/><TextBlock Text="Reset" VerticalAlignment="Center"/></StackPanel></Button>
+                            <Button x:Name="ClearButton" Style="{StaticResource Act}" Click="Clear_Click" ToolTip="Stop this timer and get ready for the next one (R)"><StackPanel Orientation="Horizontal"><TextBlock x:Name="ClearIcon" Text="&#xE72C;" Style="{StaticResource Ico}"/><TextBlock x:Name="ClearText" Text="Clear" VerticalAlignment="Center"/></StackPanel></Button>
                         </UniformGrid>
                         <Button x:Name="ShowHideButton" Style="{StaticResource Act}" Click="ShowHide_Click" Margin="0,4,0,0" ToolTip="Ctrl+Shift+F10 does the same from any program">
                             <StackPanel Orientation="Horizontal">
@@ -245,8 +253,8 @@
                                 <TextBox x:Name="DangerInput" DockPanel.Dock="Right" Width="80" TextAlignment="Center" TextChanged="Look_Changed" GotKeyboardFocus="SelectAll"/>
                                 <TextBlock Text="Turn red with this many seconds left" VerticalAlignment="Center"/>
                             </DockPanel>
-                            <CheckBox x:Name="OvertimeCheck" Style="{StaticResource Switch}" Margin="0,12,0,0" Content="Keep counting after 00:00 (−00:45)" Checked="Look_Changed" Unchecked="Look_Changed"/>
-                            <CheckBox x:Name="FlashCheck" Style="{StaticResource Switch}" Margin="0,12,0,0" Content="Blink when over time" Checked="Look_Changed" Unchecked="Look_Changed"/>
+                            <CheckBox x:Name="OvertimeCheck" Style="{StaticResource Switch}" Margin="0,12,0,0" Content="When time is up, count the extra time in small red numbers" Checked="Look_Changed" Unchecked="Look_Changed"/>
+                            <CheckBox x:Name="FlashCheck" Style="{StaticResource Switch}" Margin="0,12,0,0" Content="Blink the extra time" Checked="Look_Changed" Unchecked="Look_Changed"/>
                             <CheckBox x:Name="FlashMessageCheck" Style="{StaticResource Switch}" Margin="0,12,0,0" Content="Blink a new message for 5 seconds" IsChecked="True"/>
 
                             <TextBlock Style="{StaticResource H}" Text="Extras on the screen"/>
@@ -273,6 +281,39 @@
                                 </StackPanel>
                             </Border>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Changes this window only. The projector keeps the colours chosen above."/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- How to use it: the three kinds of timer, and what happens when time is up -->
+        <Grid x:Name="HelpLayer" Visibility="Collapsed">
+            <Border Background="{DynamicResource B.Scrim}" MouseLeftButtonDown="HelpScrim_Click"/>
+            <Border Width="460" HorizontalAlignment="Right" Background="{DynamicResource B.Card}" BorderBrush="{DynamicResource B.LineStrong}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="24,16,12,16">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Focusable="False" FontSize="12" Content="&#xE711;" Click="Help_Click" ToolTip="Close (Esc)" AutomationProperties.Name="Close help"/>
+                        <TextBlock Text="How to use this" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="24,0,20,24">
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" Text="Choose a time on the left, then press START. The timer goes on the projector. That is all."/>
+                            <TextBlock Style="{StaticResource H}" Text="Count down" Margin="0,22,0,6"/>
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" Text="For a speaker or an activity: you know how long they have."/>
+                            <Border Background="{DynamicResource B.Field}" CornerRadius="8" Padding="12,9" Margin="0,8,0,0"><TextBlock Style="{StaticResource Hint}" Text="Example: the preacher has 40 minutes. Press “40 min”, then START."/></Border>
+                            <TextBlock Style="{StaticResource H}" Text="End at a set time" Margin="0,22,0,6"/>
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" Text="For something that begins at a time on the clock. You give the time, and the app works out how long is left."/>
+                            <Border Background="{DynamicResource B.Field}" CornerRadius="8" Padding="12,9" Margin="0,8,0,0"><TextBlock Style="{StaticResource Hint}" Text="Example: the service starts at 10:30. Type 10 and 30, choose AM, press START. At 9:42 it shows 48:00, and at 10:30 it reaches 00:00."/></Border>
+                            <TextBlock Style="{StaticResource H}" Text="Count up" Margin="0,22,0,6"/>
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" Text="A stopwatch. It starts at 00:00 and shows how long something has taken."/>
+                            <Border Background="{DynamicResource B.Field}" CornerRadius="8" Padding="12,9" Margin="0,8,0,0"><TextBlock Style="{StaticResource Hint}" Text="Example: testimonies, with no limit, but you want to see the time."/></Border>
+                            <TextBlock Style="{StaticResource H}" Text="When time is up" Margin="0,22,0,6"/>
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" Text="The big number stays at 00:00. A small red number under it shows how far over time they are."/>
+                            <Border Background="{DynamicResource B.Field}" CornerRadius="8" Padding="12,9" Margin="0,8,0,0"><TextBlock Style="{StaticResource Hint}" Text="To give them more time, press +1 min or +5 min."/></Border>
+                            <TextBlock Style="{StaticResource H}" Text="The next timer" Margin="0,22,0,6"/>
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource B.Soft}" Text="Choose the next time and press START. You can type it while the last one is still showing; nothing changes on the projector until you press."/>
+                            <Border Background="{DynamicResource B.Field}" CornerRadius="8" Padding="12,9" Margin="0,8,0,0"><TextBlock Style="{StaticResource Hint}" Text="While a timer is running, typing changes nothing, and Clear asks you to press it twice."/></Border>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

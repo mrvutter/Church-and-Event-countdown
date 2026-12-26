@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace ChurchCountdownTimer;
 
 public sealed record DisplayState(
-    string Time, Color TimeColor, bool Dim, string Label, string Message, bool MessageDim, double Progress, string Clock);
+    string Time, Color TimeColor, string Over, bool OverDim, string Label, string Message, bool MessageDim, double Progress, string Clock);
 
 public partial class DisplayView : UserControl
 {
@@ -64,7 +64,9 @@ public partial class DisplayView : UserControl
         if (TimeText.Text != st.Time) TimeText.Text = st.Time;
         var brush = BrushFor(st.TimeColor);
         TimeText.Foreground = brush;
-        TimeText.Opacity = st.Dim ? 0.2 : 1.0;
+        OverText.Text = st.Over;
+        OverText.Foreground = brush;
+        OverText.Opacity = st.OverDim ? 0.25 : 1.0;
 
         LabelText.Text = st.Label;
         LabelText.Visibility = string.IsNullOrWhiteSpace(st.Label) ? Visibility.Collapsed : Visibility.Visible;

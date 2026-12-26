@@ -22,7 +22,12 @@
                                    Foreground="White" Opacity="0.85" Visibility="Collapsed"/>
 
                         <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="Both">
-                            <local:TimeDigits x:Name="TimeText" FontFamily="pack://application:,,,/Fonts/#Geist, Segoe UI" FontWeight="Bold" FontSize="400" Foreground="White"/>
+                            <Grid>
+                                <local:TimeDigits x:Name="TimeText" FontFamily="pack://application:,,,/Fonts/#Geist, Segoe UI" FontWeight="Bold" FontSize="400" Foreground="White"/>
+                                <!-- Time over: small, in the empty space under the digits, so the 00:00 does not move when it appears. -->
+                                <local:TimeDigits x:Name="OverText" FontFamily="pack://application:,,,/Fonts/#Geist, Segoe UI" FontWeight="SemiBold" FontSize="84" Foreground="Red"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-6"/>
+                            </Grid>
                         </Viewbox>
 
                         <Border x:Name="MessageBand" Grid.Row="2" CornerRadius="24" Background="#E6FFC107"

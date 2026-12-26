@@ -30,6 +30,14 @@ public sealed class TimerEngine
         _ => Elapsed,
     };
 
+    /// <summary>The countdown has been started and has run out, or the clock time has come.</summary>
+    public bool TimeUp => Mode switch
+    {
+        TimerMode.Countdown => Remaining <= TimeSpan.Zero && (StoppedAtZero || Elapsed > TimeSpan.Zero),
+        TimerMode.UntilTime => Remaining <= TimeSpan.Zero,
+        _ => false,
+    };
+
     public double Progress
     {
         get
@@ -98,8 +106,14 @@ public sealed class TimerEngine
     {
         if (mode == TimerMode.CountUp) return Hms((long)Math.Floor(Math.Max(0, t.TotalSeconds)));
         if (t.Ticks > 0) return Hms((long)Math.Ceiling(t.TotalSeconds - 1e-9));
-        long over = (long)Math.Floor(-t.TotalSeconds);
-        return over == 0 ? "00:00" : "\u2212" + Hms(over);   // minus: time over
+        return "00:00";   // and there it stays: the time over is a line of its own
+    }
+
+    /// <summary>How far past 00:00, as "−01:25". Empty until a whole second has gone by.</summary>
+    public static string FormatOver(TimeSpan remaining)
+    {
+        long over = (long)Math.Floor(-remaining.TotalSeconds);
+        return over < 1 ? "" : "\u2212" + Hms(over);
     }
 
     private static string Hms(long s)

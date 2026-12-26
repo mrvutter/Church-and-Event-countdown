@@ -20,8 +20,8 @@ Apps installed from the **Microsoft Store** never get that warning, because Micr
 
 ## How it works on a Sunday
 
-- **Two windows.** The *operator window* stays on your own screen and shows a live preview. The *output* goes to the screen you pick under **Output screen**, which is the projector by default. Click **Identify** to flash each screen's number.
-- **Stays in front.** The output keeps itself above your presentation software and other "always on top" programs. It checks four times a second, and also as soon as another program comes to the front. To let other programs cover it, untick *Keep the timer in front*.
+- **Two windows.** The *operator window* stays on your own screen and shows a live preview. The *output* goes to the screen you pick in **Settings** (the gear), which is the projector by default. Click **Show numbers** to flash each screen's number.
+- **Stays in front.** The output keeps itself above your presentation software and other "always on top" programs. It checks four times a second, and also as soon as another program comes to the front. To let other programs cover it, switch off *Keep the timer in front* in Settings.
 - **Doesn't get in the way.** The output never takes the keyboard, never appears in the taskbar or Alt+Tab, and mouse clicks pass straight through it.
 - **Projector unplugged?** The timer comes off the screen instead of jumping onto your laptop, and goes back once the projector is reconnected.
 
@@ -29,7 +29,7 @@ Apps installed from the **Microsoft Store** never get that warning, because Micr
 
 | Keys | Action |
 |---|---|
-| Ctrl+Shift+F5 | Reset |
+| Ctrl+Shift+F5 | Clear: back to the chosen time |
 | Ctrl+Shift+F6 / F7 | Remove / add 1 minute |
 | Ctrl+Shift+F8 | Add 5 minutes |
 | Ctrl+Shift+F9 | Start / pause |
@@ -42,10 +42,12 @@ While the operator window is the active window, Space, ↑, ↓, →, R and H al
 ## Features
 
 - **Three timer modes:**
-  - Count down
-  - Count to a clock time ("Service begins in…" until 10:30)
-  - Count up
-- **Overtime:** after zero it keeps counting in red (−00:45) and blinks. This can be turned off.
+  - Count down: choose how long
+  - End at a set time: choose the time on the clock ("the service starts at 10:30") and the app works out how long is left
+  - Count up, like a stopwatch
+- **When time is up:** the big number stays at 00:00, and the extra time counts in small red numbers under it (−00:45). This can be turned off.
+- **The next timer:** when a timer is paused or over, choose another time and press START. **Clear** stops a timer; one that is still running asks for a second press.
+- **How to use this:** the button at the top explains each kind of timer with an example.
 - **Warnings:** the timer turns yellow and then red at the times you choose.
 - **Message to the speaker:** type a message or pick a quick one ("Please wrap up"). It blinks for 5 seconds so it gets noticed.
 - **Corner timer mode:** a small timer sits over the slides. You choose the corner, the size and how see-through it is.

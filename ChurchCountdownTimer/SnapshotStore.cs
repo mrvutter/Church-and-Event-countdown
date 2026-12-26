@@ -38,8 +38,8 @@ public partial class MainWindow
         var text = DisplayView.ParseColor(_s.TextColor, Colors.White);
         var warn = DisplayView.ParseColor(_s.WarningColor, Colors.Gold);
         var clock = _s.ShowClock ? new DateTime(2026, 1, 4, 10, 42, 0).ToString("t") : "";
-        Projector("2-projector-countdown.png", new DisplayState("24:59", text, false, "Sermon", "", false, 0.17, clock));
-        Projector("3-projector-message.png", new DisplayState("01:30", warn, false, "Sermon", "Please wrap up", false, 0.95, clock));
+        Projector("2-projector-countdown.png", new DisplayState("24:59", text, "", false, "Sermon", "", false, 0.17, clock));
+        Projector("3-projector-message.png", new DisplayState("01:30", warn, "", false, "Sermon", "Please wrap up", false, 0.95, clock));
         Click(StartButton);
         Click(SettingsButton);
         await Shot("4-settings.png");
